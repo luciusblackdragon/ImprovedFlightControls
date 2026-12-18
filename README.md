@@ -49,15 +49,16 @@ Higher up it uses the planet's terrain formula, which can be a few tens of metre
 1. Sit in a cockpit and fly near a planet or moon (anywhere with gravity).
 2. Tap **O**. The flight HUD shows a green **AUTO-LEVEL ON** under the GROUND readout.
 3. The ship rights itself and stays level. Yaw (turning left and right) works as normal.
-4. Pitch or roll yourself whenever you like: auto-level lets go while you do, and levels again
-   half a second after the ship stops turning that way.
+4. Pitch or roll yourself whenever you like: auto-level lets go while you do and, like a
+   rubber band, pulls the ship straight back to level the moment you let go.
 5. Tap **O** again to switch it off.
 
 If the HUD says **AUTO-LEVEL ON - ...**, auto-level is on but can't steer right now, and the
-rest says why: for example "not piloting (or target-based gyro mode)" or "no gravity here".
+rest says why: for example "not piloting" or "no gravity here".
 
-It only works with the game's normal steering. With the cockpit's "target-based gyro" option on,
-the game steers to its own target and auto-level stays out of the way.
+It works with both of the game's steering modes: normal steering and the cockpit's
+"target-based gyro" mode. In target-based mode it swings the aiming target back to the horizon
+(keeping your heading) and the gyroscopes follow it.
 
 ## Keys
 

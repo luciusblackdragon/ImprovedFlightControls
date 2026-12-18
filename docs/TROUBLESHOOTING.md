@@ -11,9 +11,9 @@ The log is `%APPDATA%\SpaceEngineers2\ImprovedFlightControls\ImprovedFlightContr
 | `Feature "...": OFF - ...` | A game update changed something that feature needs. The rest still works. |
 | `Ground altimeter placed under the sea-level altimeter.` | The GROUND readout was added. |
 | `Auto-level key ready (O).` | The key is listening. |
-| `Cockpit steering seen (auto-level can work here).` | You sat in a cockpit using the game's normal steering (logged once). |
 | `Auto-level is on but not turning the ship: ...` | It's on, and the rest says why it isn't steering (see below). |
 | `Auto-level switched on.` / `off.` | The key was tapped. |
+| `Cockpit steering seen (normal steering)` / `(target-based gyro mode)` | Which steering mode the cockpit uses (each logged once). |
 | `Auto-level is steering a ship.` | It has started levelling a ship (logged once). |
 | `Auto-level key changed to ...` | A new key was chosen. |
 
@@ -21,7 +21,6 @@ The log is `%APPDATA%\SpaceEngineers2\ImprovedFlightControls\ImprovedFlightContr
 
 - Check the log says `Auto-level switched on.` and `Auto-level is steering a ship.`
 - You need gravity: it does nothing in space.
-- The cockpit's "target-based gyro" option must be off.
 - A ship with no working gyroscopes can't turn.
 
 ## Auto-level wobbles or is too slow
@@ -31,12 +30,11 @@ wobbles, higher (e.g. 2) if it's too slow. Please report wobbles with your log.
 
 ## Auto-level is on but does nothing
 
-The HUD shows **AUTO-LEVEL ON - &lt;reason&gt;** and the log has the same reason:
+The HUD shows **AUTO-LEVEL ON - (reason)** and the log has the same reason:
 
 | Reason | What to do |
 |---|---|
-| not piloting (or target-based gyro mode) | Sit in the cockpit. If you are, switch off the cockpit's "target-based gyro" option: auto-level only works with normal steering. |
-| you're steering (pitch ..., roll ...) | It waits for your own pitch and roll to stop. If it says this with your hands off the controls, please send the log: the numbers show what the game is still doing. |
+| not piloting | Sit in the cockpit. If you are, please send the log: the log line `Cockpit steering seen (...)` says which steering mode the game used. |
 | no gravity here | There's no "level" in space. |
 
 ## GROUND looks wrong

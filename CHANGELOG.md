@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.2
+
+- **Rubber-band levelling**: the moment you let go of pitch or roll, auto-level pulls the ship
+  straight back to level, instead of waiting for the game's own turn to fade out first.
+- **Works in target-based gyro mode** too: it swings the aiming target back to the horizon,
+  keeping your heading, and the gyroscopes follow.
+
 ## 0.1.1
 
 - **The auto-level key is now O** (was PageUp, which needs Fn on most laptops). O isn't used by
@@ -7,8 +14,7 @@
 - The key now switches auto-level whatever you're doing (except typing in a text box).
 - **Says why when it can't steer**: the HUD shows "AUTO-LEVEL ON - <reason>" (for example "not
   piloting (or target-based gyro mode)" or "no gravity here"), and the log notes each reason.
-- Auto-level waits until the ship's own pitch and roll turn has died away, and levels a little
-  more gently; strength now goes up to 2.
+- Auto-level levels a little more gently; strength now goes up to 2.
 
 ## 0.1.0
 
