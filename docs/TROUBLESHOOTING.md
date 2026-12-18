@@ -6,7 +6,7 @@ The log is `%APPDATA%\SpaceEngineers2\ImprovedFlightControls\ImprovedFlightContr
 | Line | Meaning |
 |---|---|
 | `Feature "Ground altimeter (flight HUD)": ON (2 hooks)` | The ground altimeter is working. |
-| `Feature "Auto-level": ON (1 hooks)` | Auto-level can steer. |
+| `Feature "Auto-level": ON (1 hooks)`, `"Auto-level (target-based gyro)"`, `"Auto-level (character)"` | Auto-level can work in normal steering, target-based gyro mode, and as a character. |
 | `Feature "Auto-level key": ON ...` | The key works. |
 | `Feature "...": OFF - ...` | A game update changed something that feature needs. The rest still works. |
 | `Ground altimeter placed under the sea-level altimeter.` | The GROUND readout was added. |
@@ -14,12 +14,13 @@ The log is `%APPDATA%\SpaceEngineers2\ImprovedFlightControls\ImprovedFlightContr
 | `Auto-level is on but not turning the ship: ...` | It's on, and the rest says why it isn't steering (see below). |
 | `Auto-level switched on.` / `off.` | The key was tapped. |
 | `Cockpit steering seen (normal steering)` / `(target-based gyro mode)` | Which steering mode the cockpit uses (each logged once). |
-| `Auto-level is steering a ship.` | It has started levelling a ship (logged once). |
+| `Character movement seen (...)` | Your character was seen, so jetpack levelling can work (logged once). |
+| `Auto-level is levelling (first time this session).` | It has started levelling (logged once). |
 | `Auto-level key changed to ...` | A new key was chosen. |
 
 ## Auto-level does nothing
 
-- Check the log says `Auto-level switched on.` and `Auto-level is steering a ship.`
+- Check the log says `Auto-level switched on.` and `Auto-level is levelling (first time this session).`
 - You need gravity: it does nothing in space.
 - A ship with no working gyroscopes can't turn.
 
@@ -34,8 +35,9 @@ The HUD shows **AUTO-LEVEL ON - (reason)** and the log has the same reason:
 
 | Reason | What to do |
 |---|---|
-| not piloting | Sit in the cockpit. If you are, please send the log: the log line `Cockpit steering seen (...)` says which steering mode the game used. |
+| not flying a ship or jetpack | Sit in the cockpit, or switch the jetpack on. If you are, please send the log: the log line `Cockpit steering seen (...)` says which steering mode the game used. |
 | no gravity here | There's no "level" in space. |
+| nose straight up or down | Pitch back towards the horizon: with the nose vertical, "wings level" has no meaning. |
 
 ## GROUND looks wrong
 

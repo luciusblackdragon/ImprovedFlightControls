@@ -2,32 +2,41 @@
 // Game\AutoLevel.cs - keeps the ship level with the ground while you fly
 // -------------------------------------------------------------------------------------
 // IN PLAIN ENGLISH
-//   When auto-level is on and you're piloting a ship in gravity, the ship is turned so the
-//   cockpit's "up" points straight up (away from the planet): no nose-up/nose-down tilt and
-//   no roll. Turning left and right (yaw) is left completely to you.
+//   When auto-level is on and you're piloting a ship (or flying as a character with the
+//   jetpack) in gravity, it keeps the wings level:
+//   it takes out any ROLL, so the cockpit is never tipped to one side. Where the nose points -
+//   up, down, left, right (pitch and yaw) - is left completely to you.
 //
-//   It works like a rubber band: while you pitch or roll, it lets go completely; the moment you
-//   let go, it pulls the ship straight back to level. (The game's own steering normally keeps
-//   turning for a moment after you let go; auto-level cuts that short.)
+//   It works like a rubber band: while you roll, it lets go completely; the moment you let
+//   go, it rolls the ship straight back to level. (The game's own steering normally keeps
+//   rolling for a moment after you let go; auto-level cuts that short.) With the nose pointing
+//   nearly straight up or down there's no "level" for the wings, so it waits.
 //
 // HOW - the game has two steering modes, and auto-level works with both:
 //
 //   Normal steering: every game tick the cockpit works out how fast you want the ship to
-//   turn and hands that to the gyroscopes. Straight after, when you're hands-off, this
-//   replaces the pitch and roll part of that turn with a turn towards level (the further from
-//   level, the faster, up to a limit), and keeps your yaw.
+//   turn and hands that to the gyroscopes. Straight after, when you're not rolling, this
+//   replaces the roll part of that turn with a roll back to level (the further from level,
+//   the faster, up to a limit), and keeps your pitch and yaw.
 //
 //   Target-based gyro mode: the cockpit keeps a "target direction" the gyroscopes steer the
-//   ship to. Straight after the cockpit updates it, when you're hands-off, this swings that
-//   target towards level, keeping the direction you're heading in. The gyroscopes then do the
-//   steering, as they would for your own aiming.
+//   ship to. Straight after the cockpit updates it, when you're not rolling, this rolls that
+//   target back to wings-level, keeping where the nose points. The gyroscopes then do the
+//   rest, as they would for your own aiming.
 //
-//   Both values are the ones the game itself sends to the server, so it works the same in
+//   Character with jetpack: the game sends your character's movement keys as "inputs" (how
+//   hard each key is pressed). When you're not rolling, this sets the roll input itself -
+//   like holding the roll key, gently, less and less as you come level.
+//
+//   All of these are the values the game itself sends to the server, so it works the same in
 //   single player and on servers.
 // =====================================================================================
 using System.Diagnostics;
 using System.Reflection;
+using Keen.Game2.Client.GameSystems.PlayerControl;
 using Keen.Game2.Client.GameSystems.PlayerControl.PlayerInput.InputHandlers;
+using Keen.Game2.Client.WorldObjects.Character;
+using Keen.Game2.Simulation.WorldObjects.Characters;
 using Keen.Game2.Simulation.WorldObjects.CubeBlocks;
 using Keen.Game2.Simulation.WorldObjects.CubeGrids;
 using Keen.Game2.Simulation.WorldObjects.Movement;
@@ -55,8 +64,15 @@ internal static class AutoLevel
     /// </summary>
     private const long GraceMs = 80;
 
-    private static Feature _feature = null!, _targetFeature = null!;
+    /// <summary>Character: the game's own roll input for a held roll key (from its content files).</summary>
+    private const float CharacterFullRoll = 0.025f;
+    /// <summary>Character: how hard to roll per radian off level, as a share of a held roll key.</summary>
+    private const float CharacterGain = 3.0f;
+
+    private static Feature _feature = null!, _targetFeature = null!, _characterFeature = null!;
     private static FieldInfo? _observedBlock, _movementInputs;
+    private static FieldInfo? _charPlayers, _charMovement, _charInputs, _charRecoil;
+    private static bool _charWrote, _loggedCharacterHook;
 
     private static volatile bool _on;
     private static long _lastHandsOn;
@@ -91,6 +107,17 @@ internal static class AutoLevel
         f.Postfix(typeof(CockpitInputHandlerComponent), "ComputeReticlePositioning", typeof(AutoLevel), nameof(TargetPostfix));
     }
 
+    /// <summary>Flying as a character with the jetpack (Game\Hooks.cs: "Auto-level (character)").</summary>
+    public static void DeclareCharacter(Feature f)
+    {
+        _characterFeature = f;
+        f.Postfix(typeof(CharacterMovementControlComponent), "ComposeRecoilControlInput", typeof(AutoLevel), nameof(CharacterPostfix));
+        _charPlayers = f.NeedField(typeof(CharacterMovementControlComponent), "_players");
+        _charMovement = f.NeedField(typeof(CharacterMovementControlComponent), "_movementComponent");
+        _charInputs = f.NeedField(typeof(CharacterMovementControlComponent), "_movementInputs");
+        _charRecoil = f.NeedField(typeof(CharacterMovementControlComponent), "_recoilApplied");
+    }
+
     public static void Toggle()
     {
         _on = !_on;
@@ -110,10 +137,10 @@ internal static class AutoLevel
             return;
         long now = Environment.TickCount64;
         string? why =
-            !Seated ? "not piloting"
+            !Seated ? "not flying a ship or jetpack"
             : now - Interlocked.Read(ref _lastSteered) < 1000 ? null
             : _waiting;
-        FlightStatus.Steady = why == null || why == "level" || why == "you're steering" ? "AUTO-LEVEL ON" : $"AUTO-LEVEL ON - {why}";
+        FlightStatus.Steady = why == null || why == "level" || why == "you're rolling" ? "AUTO-LEVEL ON" : $"AUTO-LEVEL ON - {why}";
         if (why != _loggedWaiting)
         {
             _loggedWaiting = why;
@@ -129,7 +156,7 @@ internal static class AutoLevel
     /// <summary>
     /// The ship, cockpit and sky direction, if auto-level should act this tick; null if not
     /// (and <see cref="_waiting"/> says why). "Should act" = on, in gravity, and you're not
-    /// pitching or rolling yourself.
+    /// rolling yourself.
     /// </summary>
     private static (CubeBlockComponent Block, CubeGridComponent Grid, Vector3 Skyward)? Ready(CockpitInputHandlerComponent cockpit)
     {
@@ -141,11 +168,11 @@ internal static class AutoLevel
             return null;
 
         var inputs = (MovementInputs)_movementInputs!.GetValue(cockpit)!;
-        if (inputs.Pitch != 0 || inputs.RollLeft != 0 || inputs.RollRight != 0)
+        if (inputs.RollLeft != 0 || inputs.RollRight != 0)          // only rolling counts: pitch and yaw are always yours
             _lastHandsOn = now;
         if (now - _lastHandsOn < GraceMs)
         {
-            _waiting = "you're steering";
+            _waiting = "you're rolling";
             return null;
         }
 
@@ -161,7 +188,27 @@ internal static class AutoLevel
     {
         _waiting = null;
         Interlocked.Exchange(ref _lastSteered, Environment.TickCount64);
-        if (!_loggedActive) { _loggedActive = true; Log.Write("Auto-level is steering a ship."); }
+        if (!_loggedActive) { _loggedActive = true; Log.Write("Auto-level is levelling (first time this session)."); }
+    }
+
+    // ---------------------------------------------------------------------------------
+    // The levelling maths (shared)
+    // ---------------------------------------------------------------------------------
+
+    /// <summary>
+    /// How far the cockpit is rolled away from wings-level, in radians, as a turn about its
+    /// forward direction (positive = turn that way by this much to level). Null when the nose
+    /// points nearly straight up or down, where "level wings" has no meaning.
+    /// Only roll is measured: the nose's up/down angle (pitch) is yours and is never touched.
+    /// </summary>
+    private static float? RollError(Vector3 forward, Vector3 up, Vector3 skyward)
+    {
+        // "Level" up = straight up, tipped forward/back so it's at right angles to the nose.
+        Vector3 levelUp = skyward - forward * Vector3.Dot(skyward, forward);
+        if (levelUp.LengthSquared() < 0.07f)     // nose within ~15° of straight up/down
+            return null;
+        levelUp = Vector3.Normalize(levelUp);
+        return MathF.Atan2(Vector3.Dot(Vector3.Cross(up, levelUp), forward), Vector3.Dot(up, levelUp));
     }
 
     // ---------------------------------------------------------------------------------
@@ -170,7 +217,7 @@ internal static class AutoLevel
 
     /// <summary>
     /// Runs right after the cockpit has set how fast you want the ship to turn this tick.
-    /// When you're hands-off, swaps the pitch/roll part of that turn for a turn towards level.
+    /// When you're not rolling, swaps the roll part of that turn for a turn back to wings-level.
     /// </summary>
     private static void UpdateRotationPostfix(CockpitInputHandlerComponent __instance) => _feature.Run(() =>
     {
@@ -183,27 +230,27 @@ internal static class AutoLevel
             return;
         Quaternion seat = block.Data.GetRelativeTransform().Orientation;   // the cockpit's place on the grid
         WorldTransform gridTransform = data.GetWorldTransform();
+        Quaternion cockpit = gridTransform.Orientation * seat;              // the cockpit, in the world
+        Vector3 forward = Vector3.Normalize(Vector3.Transform(Vector3.Forward, cockpit));
+        Vector3 up = Vector3.Normalize(Vector3.Transform(Vector3.UnitY, cockpit));
 
-        // Keep only the yaw part of the game's own turn (in the grid's directions). The pitch and
-        // roll it would still be doing - the game's steering fades out slowly after you let go -
-        // is dropped: that's the "rubber band".
-        Vector3 yawAxis = Vector3.Transform(Vector3.UnitY, seat);
-        Vector3 keep = yawAxis * Vector3.Dot(control.TargetAngularVelocity, yawAxis);
+        if (RollError(forward, up, skyward) is not float angle)
+        {
+            _waiting = "nose straight up or down";
+            return;
+        }
 
-        // The cockpit's "up", in the world: the grid's orientation, then the cockpit's place on it.
-        Vector3 up = Vector3.Normalize(Vector3.Transform(Vector3.UnitY, gridTransform.Orientation * seat));
+        // Keep the game's own pitch and yaw; drop the roll it would still be doing (the game's
+        // steering fades out slowly after you let go - that's the "rubber band").
+        Vector3 rollAxis = Vector3.Transform(Vector3.UnitZ, seat);         // the cockpit's nose axis, in the grid
+        Vector3 keep = control.TargetAngularVelocity - rollAxis * Vector3.Dot(control.TargetAngularVelocity, rollAxis);
 
-        // Turning about (up × skyward) tips "up" towards the sky. That axis is always at right
-        // angles to "up", so it never adds any yaw.
-        Vector3 axis = Vector3.Cross(up, skyward);
-        float sin = axis.Length();
-        float angle = MathF.Atan2(sin, Vector3.Dot(up, skyward));
         Vector3 turnLocal = Vector3.Zero;
-        bool level = sin <= 1e-5f || angle <= 0.002f;   // within about 0.1°
+        bool level = MathF.Abs(angle) <= 0.002f;  // within about 0.1°
         if (!level)
         {
-            float rate = MathF.Min(MaxRate, angle * Gain * (float)Settings.Strength);
-            turnLocal = WorldTransform.TransformDirectionInv(axis / sin * rate, gridTransform);
+            float rate = Math.Clamp(angle * Gain * (float)Settings.Strength, -MaxRate, MaxRate);
+            turnLocal = WorldTransform.TransformDirectionInv(forward * rate, gridTransform);
             if (!turnLocal.IsValid())
                 return;
         }
@@ -222,7 +269,7 @@ internal static class AutoLevel
 
     /// <summary>
     /// Runs right after the cockpit has updated the direction the gyroscopes steer the ship to.
-    /// When you're hands-off, swings that direction towards level, keeping your heading.
+    /// When you're not rolling, rolls that target back to wings-level, keeping where the nose points.
     /// </summary>
     private static void TargetPostfix(CockpitInputHandlerComponent __instance) => _targetFeature.Run(() =>
     {
@@ -244,19 +291,20 @@ internal static class AutoLevel
         Vector3 forward = cockpitTarget.GetForward();
         Vector3 up = cockpitTarget.GetUp();
 
-        // Level = the same heading, nose on the horizon, cockpit up pointing at the sky.
-        Vector3 flat = forward - skyward * Vector3.Dot(forward, skyward);
-        if (flat.LengthSquared() < 0.0025f)
-            flat = -up - skyward * Vector3.Dot(-up, skyward);   // pointing straight up/down: heading from the cockpit's "down"
-        if (flat.LengthSquared() < 0.0025f)
+        if (RollError(forward, up, skyward) is not float angle)
+        {
+            _waiting = "nose straight up or down";
             return;
-        float off = MathF.Acos(Math.Clamp(Vector3.Dot(up, skyward), -1f, 1f));
-        if (off < 0.002f)
+        }
+        if (MathF.Abs(angle) <= 0.002f)
         {
             _waiting = "level";
             return;
         }
-        Quaternion level = Quaternion.CreateFromForwardUp(Vector3.Normalize(flat), skyward);
+
+        // Same nose direction, wings level.
+        Vector3 levelUp = Vector3.Normalize(skyward - forward * Vector3.Dot(skyward, forward));
+        Quaternion level = Quaternion.CreateFromForwardUp(forward, levelUp);
 
         // Swing part of the way each tick: smooth, and the same feel at any frame rate.
         float k = 1f - MathF.Exp(-dt * TargetGain * (float)Settings.Strength);
@@ -265,9 +313,84 @@ internal static class AutoLevel
             return;
 
         target.TargetOrientation = next * Quaternion.Inverse(rel);
-        // The aim point that goes with the target direction, as the game sets it.
-        target.ControlInputVector = block.Data.GetWorldTransform().Position + next.GetForward() * target.TargetingDistanceInM;
-        data.Set(target);
+        data.Set(target);       // the nose doesn't move, so the aim point stays as the game set it
         Steered();
+    });
+
+    // ---------------------------------------------------------------------------------
+    // Character with jetpack
+    // ---------------------------------------------------------------------------------
+
+    /// <summary>
+    /// Runs every tick for your character, right after the game has sent its movement input
+    /// (this step only changes anything when a weapon's recoil kicks). When you're flying with
+    /// the jetpack in gravity and not rolling, this adds a roll input back towards level - as if
+    /// you were holding the roll key, gently, the less the closer to level.
+    /// </summary>
+    private static void CharacterPostfix(CharacterMovementControlComponent __instance) => _characterFeature.Run(() =>
+    {
+        var me = __instance.Entity;
+        var players = _charPlayers!.GetValue(__instance) as ClientPlayersSessionComponent;
+        if (players?.LocalPlayerController?.GetTopControllable<CharacterControllableComponent>()?.Entity != me)
+            return;                                   // not your character, or you're in a seat
+        if (!_loggedCharacterHook) { _loggedCharacterHook = true; Log.Write("Character movement seen (auto-level can level the jetpack)."); }
+
+        var inputs = (MovementInputs)_charInputs!.GetValue(__instance)!;
+
+        // Not ours to change (off, on foot, recoil this tick): if we were adding roll, hand the
+        // game back exactly what you're pressing, so the character never keeps rolling on its own.
+        void Release()
+        {
+            if (!_charWrote) return;
+            _charWrote = false;
+            __instance.Data.UpdateControlData(in inputs, (Quaternion?)null);
+        }
+
+        long now = Environment.TickCount64;
+        if (!_on) { Release(); return; }
+        if (_charMovement!.GetValue(__instance) is not CharacterMovementComponent movement || movement.CurrentMovementState != CharacterMovementState.Jetpack)
+        {
+            Release();
+            return;
+        }
+        Interlocked.Exchange(ref _lastSeated, now);
+        if (_charRecoil!.GetValue(__instance) is true)
+            return;                                   // the game has just added recoil to this tick's input
+
+        if (inputs.RollLeft != 0 || inputs.RollRight != 0)
+            _lastHandsOn = now;
+        if (now - _lastHandsOn < GraceMs)
+        {
+            _waiting = "you're rolling";
+            _charWrote = false;                       // the game has sent your own roll
+            return;
+        }
+        if (!me.Data.TryGet<GravityEffectData>(out var gravity) || gravity.GravitySum.Length() < MinGravity)
+        {
+            _waiting = "no gravity here";
+            Release();
+            return;
+        }
+
+        Quaternion body = me.Data.GetWorldTransform().Orientation;
+        if (RollError(body.GetForward(), body.GetUp(), Vector3.Normalize(-gravity.GravitySum)) is not float angle)
+        {
+            _waiting = "nose straight up or down";
+            Release();
+            return;
+        }
+
+        // Positive = roll right. Full roll key at ~19° off, less and less as it comes level.
+        float roll = Math.Clamp(angle * CharacterGain * (float)Settings.Strength, -1f, 1f) * CharacterFullRoll;
+        if (MathF.Abs(angle) <= 0.002f)
+            roll = 0;
+        inputs.RollRight = roll > 0 ? roll : 0;
+        inputs.RollLeft = roll < 0 ? -roll : 0;
+        __instance.Data.UpdateControlData(in inputs, (Quaternion?)null);
+        _charWrote = true;
+        if (roll == 0)
+            _waiting = "level";
+        else
+            Steered();
     });
 }

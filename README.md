@@ -46,19 +46,24 @@ Higher up it uses the planet's terrain formula, which can be a few tens of metre
 
 ### Auto-level
 
-1. Sit in a cockpit and fly near a planet or moon (anywhere with gravity).
+Auto-level keeps you **wings-level**: it takes out roll, so you're never tipped to one side.
+Pitch (nose up and down) and yaw (left and right) are always yours.
+
+1. Sit in a cockpit, or fly as a character with the jetpack, near a planet or moon (anywhere
+   with gravity).
 2. Tap **O**. The flight HUD shows a green **AUTO-LEVEL ON** under the GROUND readout.
-3. The ship rights itself and stays level. Yaw (turning left and right) works as normal.
-4. Pitch or roll yourself whenever you like: auto-level lets go while you do and, like a
-   rubber band, pulls the ship straight back to level the moment you let go.
+3. The ship (or you) rolls back upright and stays there. Pitching and turning work as normal.
+4. Roll yourself whenever you like: auto-level lets go while you do and, like a rubber band,
+   rolls straight back to level the moment you let go. With the nose pointing nearly straight
+   up or down there's no "level" for the wings, so it waits until you pitch back.
 5. Tap **O** again to switch it off.
 
 If the HUD says **AUTO-LEVEL ON - ...**, auto-level is on but can't steer right now, and the
-rest says why: for example "not piloting" or "no gravity here".
+rest says why: for example "not flying a ship or jetpack" or "no gravity here".
 
 It works with both of the game's steering modes: normal steering and the cockpit's
-"target-based gyro" mode. In target-based mode it swings the aiming target back to the horizon
-(keeping your heading) and the gyroscopes follow it.
+"target-based gyro" mode. In target-based mode it rolls the aiming target back to level (keeping
+where the nose points) and the gyroscopes follow it.
 
 ## Keys
 

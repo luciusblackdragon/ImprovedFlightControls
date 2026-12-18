@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.0
+
+- **Auto-level now levels roll only** (keeps the wings level). Pitch - where the nose points
+  up or down - is left to you, as is yaw. With the nose nearly straight up or down it waits,
+  as there's no "level" for the wings there.
+- **Works for your character too**, when flying with the jetpack in gravity: it rolls you back
+  upright the moment you let go of the roll keys.
+- Only your roll keys make it let go; pitching and turning never interrupt it.
+
 ## 0.1.2
 
 - **Rubber-band levelling**: the moment you let go of pitch or roll, auto-level pulls the ship
