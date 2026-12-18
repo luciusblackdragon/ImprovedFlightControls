@@ -2,9 +2,8 @@
 // Game\LevelKey.cs - the auto-level key (tap to switch, hold to change the key)
 // -------------------------------------------------------------------------------------
 // IN PLAIN ENGLISH
-//   TAP the auto-level key (PageUp unless you've changed it) while piloting a ship:
-//   auto-level switches on or off. The flight HUD says which. Out of a cockpit the tap is
-//   ignored, so it can't be switched by accident in menus.
+//   TAP the auto-level key (O unless you've changed it): auto-level switches on or off. The
+//   flight HUD says which, and if it's on but can't steer, why (e.g. "not piloting").
 //
 //   HOLD it for 3 seconds: the HUD says "PRESS NEW AUTO-LEVEL KEY". Press any key and that
 //   becomes the auto-level key (saved straight away). Esc cancels.
@@ -84,7 +83,7 @@ internal static class LevelKey
             else
             {
                 Log.Write($"Auto-level key '{name}' isn't a key the game knows - using {Settings.Short(Settings.DefaultLevelKey)}.");
-                _key = KeyboardInputs.PageUp;
+                _key = KeyboardInputs.O;
             }
         }
         return _key;
@@ -121,7 +120,7 @@ internal static class LevelKey
         {
             bool tap = !_holdHandled;
             _downSince = -1;
-            if (tap && AutoLevel.Seated)          // only while you're piloting a ship
+            if (tap)
                 WhenNotTyping(AutoLevel.Toggle);
         }
     });

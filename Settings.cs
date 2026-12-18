@@ -4,7 +4,7 @@
 // IN PLAIN ENGLISH
 //   %APPDATA%\SpaceEngineers2\ImprovedFlightControls\settings.txt holds lines like:
 //
-//     autolevel_key=Keyboard::PageUp   the key that switches auto-level on and off (any key
+//     autolevel_key=Keyboard::O        the key that switches auto-level on and off (any key
 //                                      name the game uses). In game: hold the key for 3
 //                                      seconds, then press the new key.
 //     autolevel_strength=1.0           how firmly it levels (0.2 = gentle .. 2 = firm)
@@ -18,7 +18,7 @@ namespace ImprovedFlightControls;
 
 internal static class Settings
 {
-    public const string DefaultLevelKey = "Keyboard::PageUp";
+    public const string DefaultLevelKey = "Keyboard::O";
     private const int MaxFileBytes = 4096;
 
     private static readonly object Lock = new();

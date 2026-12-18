@@ -47,11 +47,14 @@ Higher up it uses the planet's terrain formula, which can be a few tens of metre
 ### Auto-level
 
 1. Sit in a cockpit and fly near a planet or moon (anywhere with gravity).
-2. Tap **PageUp**. The flight HUD shows a green **AUTO-LEVEL ON** under the GROUND readout.
+2. Tap **O**. The flight HUD shows a green **AUTO-LEVEL ON** under the GROUND readout.
 3. The ship rights itself and stays level. Yaw (turning left and right) works as normal.
 4. Pitch or roll yourself whenever you like: auto-level lets go while you do, and levels again
    half a second after the ship stops turning that way.
-5. Tap **PageUp** again to switch it off.
+5. Tap **O** again to switch it off.
+
+If the HUD says **AUTO-LEVEL ON - ...**, auto-level is on but can't steer right now, and the
+rest says why: for example "not piloting (or target-based gyro mode)" or "no gravity here".
 
 It only works with the game's normal steering. With the cockpit's "target-based gyro" option on,
 the game steers to its own target and auto-level stays out of the way.
@@ -60,12 +63,12 @@ the game steers to its own target and auto-level stays out of the way.
 
 | Key | What it does | Change it |
 |---|---|---|
-| **PageUp** (tap) | Auto-level on/off | Hold the key for **3 seconds**: the HUD says "PRESS NEW AUTO-LEVEL KEY". Press the new key (Esc cancels). Saved straight away. |
+| **O** (tap) | Auto-level on/off | Hold the key for **3 seconds**: the HUD says "PRESS NEW AUTO-LEVEL KEY". Press the new key (Esc cancels). Saved straight away. |
 
-Tapping only works while you're piloting a ship, and does nothing while you're typing in a text
-box. You can also set the key by hand in
+O isn't used by the game's own controls and needs no Fn key on a laptop. Tapping does nothing
+while you're typing in a text box. You can also set the key by hand in
 `%APPDATA%\SpaceEngineers2\ImprovedFlightControls\settings.txt`, for example
-`autolevel_key=Keyboard::End`, using the game's key names. In the same file,
+`autolevel_key=Keyboard::I`, using the game's key names. In the same file,
 `autolevel_strength=1.0` sets how firmly it levels (0.2 = gentle, 2 = firm).
 
 ## Known limits

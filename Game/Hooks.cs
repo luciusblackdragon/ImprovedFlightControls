@@ -32,5 +32,6 @@ internal static class Hooks
     public static void Tick()
     {
         LevelKey.Tick();
+        AutoLevel.Tick();
     }
 }

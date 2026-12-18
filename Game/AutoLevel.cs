@@ -48,8 +48,14 @@ internal static class AutoLevel
 
     private static volatile bool _on;
     private static long _lastHandsOn;
-    private static long _lastSeated = long.MinValue;
-    private static bool _loggedActive;
+    private static long _lastSeated;                 // last time the cockpit's steering ran (ms)
+    private static long _lastSteered;                // last time auto-level added a turn (ms)
+    private static bool _loggedActive, _loggedHook;
+
+    // Why auto-level isn't turning the ship right now (null = it is, or it's off). Shown on the
+    // HUD and logged when it changes, so "it doesn't work" always comes with a reason.
+    private static volatile string? _waiting;
+    private static string? _loggedWaiting;
 
     public static bool On => _on;
 
@@ -67,10 +73,33 @@ internal static class AutoLevel
     public static void Toggle()
     {
         _on = !_on;
+        _loggedWaiting = null;
         FlightStatus.Steady = _on ? "AUTO-LEVEL ON" : null;
         FlightStatus.Flash(_on ? "AUTO-LEVEL ON" : "AUTO-LEVEL OFF", 1500);
         Log.Write(_on ? "Auto-level switched on." : "Auto-level switched off.");
     }
+
+    /// <summary>
+    /// Once a second: keeps the HUD status honest. While auto-level is on but isn't turning the
+    /// ship, the HUD says why, and the reason is written to the log once each time it changes.
+    /// </summary>
+    public static void Tick() => _feature.Run(() =>
+    {
+        if (!_on)
+            return;
+        long now = Environment.TickCount64;
+        string? why =
+            !Seated ? "not piloting (or target-based gyro mode)"
+            : now - Interlocked.Read(ref _lastSteered) < 1000 ? null
+            : _waiting;
+        FlightStatus.Steady = why == null || why == "level" ? "AUTO-LEVEL ON" : $"AUTO-LEVEL ON - {why}";
+        if (why != _loggedWaiting)
+        {
+            _loggedWaiting = why;
+            if (why != null)
+                Log.Write($"Auto-level is on but not turning the ship: {why}.");
+        }
+    });
 
     /// <summary>
     /// Runs right after the cockpit has set how fast you want the ship to turn this tick.
@@ -79,6 +108,7 @@ internal static class AutoLevel
     private static void UpdateRotationPostfix(CockpitInputHandlerComponent __instance) => _feature.Run(() =>
     {
         Interlocked.Exchange(ref _lastSeated, Environment.TickCount64);
+        if (!_loggedHook) { _loggedHook = true; Log.Write("Cockpit steering seen (auto-level can work here)."); }
         if (!_on)
             return;
         if (_observedBlock!.GetValue(__instance) is not CubeBlockComponent block || block.Grid is not { } grid)
@@ -100,10 +130,16 @@ internal static class AutoLevel
         if (inputs.Pitch != 0 || inputs.RollLeft != 0 || inputs.RollRight != 0 || ownPitch > StillRate || ownRoll > StillRate)
             _lastHandsOn = now;
         if (now - _lastHandsOn < HandsOffMs)
+        {
+            _waiting = $"you're steering (pitch {ownPitch:0.000}, roll {ownRoll:0.000} rad/s)";
             return;
+        }
 
         if (!data.TryGet<GravityEffectData>(out var gravity) || gravity.GravitySum.Length() < MinGravity)
+        {
+            _waiting = "no gravity here";
             return;
+        }
 
         WorldTransform gridTransform = data.GetWorldTransform();
         // The cockpit's "up", in the world: the grid's orientation, then the cockpit's place on the grid.
@@ -117,7 +153,10 @@ internal static class AutoLevel
         float sin = axis.Length();
         float angle = MathF.Atan2(sin, Vector3.Dot(up, skyward));
         if (sin < 1e-5f || angle < 0.002f)
-            return;                                  // already level (within about 0.1°)
+        {
+            _waiting = "level";                      // already level (within about 0.1°)
+            return;
+        }
         float rate = MathF.Min(MaxRate, angle * Gain * (float)Settings.Strength);
         Vector3 turnWorld = axis / sin * rate;
 
@@ -127,6 +166,8 @@ internal static class AutoLevel
             return;
         control.TargetAngularVelocity += turnLocal;
         data.Set(control);
+        _waiting = null;
+        Interlocked.Exchange(ref _lastSteered, now);
 
         if (!_loggedActive) { _loggedActive = true; Log.Write("Auto-level is steering a ship."); }
     });
