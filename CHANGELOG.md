@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.6
+
+- **Fixed: holding "down" from a hover made the ship drift sideways** when it wasn't perfectly
+  level. Safe landing was removing the part of your key that points straight at the ground,
+  which on a slightly tilted ship left a small sideways push behind. It now just turns your
+  own key down, in the direction you pressed it.
+
 ## 0.5.5
 
 - **Safe landing now holds back your "down" key as you near the safe speed**, instead of

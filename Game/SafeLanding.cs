@@ -363,7 +363,7 @@ internal static class SafeLanding
 
         // Are you asking to go down? (How much of your keys points straight down.)
         Vector3 trueDown = Keen.VRage.Core.WorldTransform.TransformDirectionInv(r.Down, ship);
-        float pushingDown = Vector3.Dot(player, trueDown);
+        float pushingDown = Vector3.Dot(player, trueDown), pressed = player.Length();
         float asking = pushingDown > 0.05f ? Math.Min(pushingDown, 1f) : 0f;
 
         long nowTicks = System.Diagnostics.Stopwatch.GetTimestamp();
@@ -394,12 +394,16 @@ internal static class SafeLanding
         float wanted = Math.Clamp(_hold + BrakeGain * over, 0f, 1f);
         _thrust += Math.Clamp(wanted - _thrust, -MaxChange * dt, MaxChange * dt);
 
-        // Your keys, with the straight-down part scaled back to what's allowed (keys pushing
-        // any other way are left alone), then the braking thrust. Going down follows YOUR key
-        // exactly, so it adds no sideways push of its own.
+        // Your keys, turned down to what's allowed - the SAME direction you pressed, just
+        // weaker, so it adds no sideways push of its own even when the ship isn't level.
+        // (If you're pressing "down" together with another way, only the down share is
+        // turned down.) Then the braking thrust.
         Vector3 m = player;
-        if (asking > 0)
-            m -= trueDown * (pushingDown * (1 - _letDown));
+        if (asking > 0 && pressed > 0.001f)
+        {
+            float share = pushingDown / pressed;         // 1 = your keys point purely down
+            m *= 1 - (share > 0.9f ? 1f : share) * (1 - _letDown);
+        }
         m -= down * _thrust;
 
         m = new Vector3(Math.Clamp(m.X, -1f, 1f), Math.Clamp(m.Y, -1f, 1f), Math.Clamp(m.Z, -1f, 1f));
