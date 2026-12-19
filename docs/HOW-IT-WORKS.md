@@ -107,8 +107,12 @@ per second.
    part; in between, a smooth blend. (A tilted ship holding "down" slides along its own
    "down", so without this the speedometer would read well above the limit.)
    Close to the safe speed (within 1.5 m/s, or a quarter of the safe speed if that's more),
-   the keys pushing you that way are faded out, to nothing at the safe speed. Over the safe
-   speed, it also thrusts the other way: gently just over, fully when 2 m/s or more over.
+   the keys pushing you that way are faded out, to nothing at the safe speed. It also
+   thrusts the other way with a steady amount, in two parts: one that follows how far over or
+   under the safe speed you are right now, and a "hold" part that builds up while you're over
+   and eases off while you're under, until it's just what this ship needs to stay at the safe
+   speed (whatever its weight, thrusters or dampener setting). That avoids braking fully,
+   letting go, and braking again.
    Keys pushing across that direction are never reduced. The velocity used is worked out
    from how far the ship actually moved between altimeter readings.
 4. The moment it isn't needed, your own value is put back exactly. If you press or release a

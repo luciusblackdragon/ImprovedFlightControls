@@ -67,6 +67,14 @@ internal static class SafeLanding
     /// much height (m) counts as "on the ground" already.
     /// </summary>
     private const float Clearance = 3;
+    /// <summary>Thrust (0..1) per m/s over the safe speed, straight away.</summary>
+    private const float NowGain = 0.35f;
+    /// <summary>Thrust (0..1) the "hold" part gains per second for each m/s over the safe speed.</summary>
+    private const float HoldGain = 0.6f;
+
+    // The steady "hold" thrust worked out so far (0..1), and when it was last updated.
+    private static float _hold;
+    private static long _lastAdjust;
 
     /// <summary>One height reading from the altimeter: never changed once made, so threads can share it.</summary>
     private sealed record Reading(Vector3D Position, Vector3 Down, float Ground, long Time, Vector3? Velocity, Vector3? HudVelocity);
@@ -326,8 +334,15 @@ internal static class SafeLanding
 
         float limit = SafeDescent(r.Ground, _touchdown, _braking);
         float fade = Math.Max(FadeBand, limit * 0.25f);
+        // Time since the last tick here (for the steady "hold" thrust below).
+        long nowTicks = System.Diagnostics.Stopwatch.GetTimestamp();
+        float dt = Math.Clamp((float)((nowTicks - _lastAdjust) / (double)System.Diagnostics.Stopwatch.Frequency), 0f, 0.1f);
+        _lastAdjust = nowTicks;
         if (speed < limit - fade)
+        {
+            _hold = 0;
             return null;                                     // comfortably slow: your keys as they are
+        }
         _shownLimit = limit;
 
         // That direction (down, or the way you're moving), in the ship's own frame.
@@ -344,11 +359,17 @@ internal static class SafeLanding
             float share = Math.Clamp(pushingDown / pressed, 0f, 1f);
             m *= 1 - (1 - keep) * share;
         }
-        // 2. Too fast: thrust the other way - gently just over the safe speed, fully when 2 m/s
-        //    (about 4 mph) or more over.
-        float over = speed - limit;
-        if (over > 0)
-            m -= down * Math.Clamp(over / 2f, 0.25f, 1f);
+        // 2. Hold you at the safe speed with a STEADY thrust the other way, not full-on then
+        //    nothing (which made the ship slow down, drop, slow down...). Two parts:
+        //      - a part that follows how far over (or under) the safe speed you are right now;
+        //      - a "hold" part that builds up while you're over and eases off while you're
+        //        under, until it's just what this ship needs to stay at the safe speed
+        //        (whatever its weight and thrusters, dampeners on or off).
+        float over = speed - limit;                          // m/s; negative = under the safe speed
+        _hold = Math.Clamp(_hold + HoldGain * over * dt, 0f, 1f);
+        float thrust = Math.Clamp(_hold + NowGain * over, 0f, 1f);
+        if (thrust > 0)
+            m -= down * thrust;
 
         m = new Vector3(Math.Clamp(m.X, -1f, 1f), Math.Clamp(m.Y, -1f, 1f), Math.Clamp(m.Z, -1f, 1f));
         return m == player ? null : m;

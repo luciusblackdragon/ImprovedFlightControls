@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.2
+
+- **Safe landing holds a steady descent** instead of slowing down, speeding up and slowing
+  down again. It used to thrust fully while you were over the safe speed and let go completely
+  the moment you were under it; with dampeners off (or a heavy ship) the ship then dropped
+  again. It now works out the steady thrust that keeps this ship at the safe speed.
+
 ## 0.5.1
 
 - **Safe landing limits the speed your speedometer shows when you're coming down steeply.** A
