@@ -83,7 +83,8 @@ where the nose points) and the gyroscopes follow it.
    get close to the safe speed your down thrust is eased off, and at the safe speed it does
    nothing. If you're coming down faster than that (falling, or arriving fast from higher
    up), it thrusts upwards: gently just over, fully when well over. While it's doing either,
-   the box says **SAFE LANDING - MAX DESCENT 29 m/s** (the safe speed where you are).
+   the box says **SAFE LANDING - MAX DESCENT 29 m/s** (the safe speed where you are), in
+   whichever unit your speedometer uses: 15 m/s is 54 km/h or 34 mph.
 5. Only your downward speed is limited. Flying sideways or climbing near the ground isn't.
 6. Tap **I** again to switch it off. It's remembered between games.
 

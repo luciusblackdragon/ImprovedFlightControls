@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.3
+
+- **The HUD shows the safe descent speed in your speedometer's unit** (m/s, km/h or mph, from
+  the game's own settings). 15 m/s is 54 km/h or 34 mph, so on a mph speedometer the old
+  "15 m/s" message never matched the number beside it.
+- **A tilted ship no longer drifts sideways while safe landing holds it.** The whole "down" key
+  is now eased off, not just its straight-down part, so total speed comes down with it.
+- The once-a-second log lines are only written while you're actually coming down.
+
 ## 0.4.2
 
 - **Safe landing reads your descent speed the way the game's speedometer does**, and uses the

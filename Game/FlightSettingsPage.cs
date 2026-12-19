@@ -41,7 +41,7 @@ internal static class FlightSettingsPage
             "Limits how fast you come down near the ground: slower the lower you are. Eases off your down thrust, and thrusts up if you're coming down too fast. Works in single player and on servers.",
             Settings.SafeLanding, Settings.SetSafeLanding));
         page.Children.Add(PluginSettingsTab.Slider("Safe landing speed (m/s)",
-            "How fast you may come down near the ground.",
+            "How fast you may come down near the ground, in metres per second. 15 m/s is 54 km/h or 34 mph; the HUD shows it in your speedometer's unit.",
             5, 50, Settings.LandingSpeed, 0, Settings.SetLandingSpeed));
         page.Children.Add(PluginSettingsTab.Slider("Safe landing height (m)",
             "Below this height above the GROUND (the plugin's ground altimeter, not sea level), you may come down only at the landing speed. Higher up, faster descents are allowed.",

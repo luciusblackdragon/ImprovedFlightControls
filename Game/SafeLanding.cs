@@ -104,8 +104,7 @@ internal static class SafeLanding
         _speed = (float)Settings.LandingSpeed;
         _height = (float)Settings.LandingHeight;
         _braking = (float)Settings.LandingBraking;
-        _on = Settings.SafeLanding;
-        UpdateHud();
+        _on = Settings.SafeLanding;     // the HUD picks the change up within a tenth of a second
     }
 
     public static bool On => _on;
@@ -139,12 +138,18 @@ internal static class SafeLanding
         _reading = new Reading(position, down, ground, now, velocity, hudVelocity);
     }
 
+    /// <summary>
+    /// Writes a speed (m/s) for the HUD. The HUD replaces this with the game's own way of
+    /// writing speeds, so it matches your speedometer's unit (m/s, km/h or mph). UI thread only.
+    /// </summary>
+    public static Func<float, string> FormatSpeed { get; set; } = v => $"{v:0} m/s";
+
     /// <summary>Ten times a second, from the HUD: the line it should show.</summary>
     public static void UpdateHud()
     {
         if (!_feature.On) { FlightStatus.Landing = null; return; }
         FlightStatus.Landing = !_on ? "SAFE LANDING OFF"
-            : Environment.TickCount64 < Interlocked.Read(ref _limitingUntil) ? $"SAFE LANDING - MAX DESCENT {_shownLimit:0} m/s"
+            : Environment.TickCount64 < Interlocked.Read(ref _limitingUntil) ? $"SAFE LANDING - MAX DESCENT {FormatSpeed(_shownLimit)}"
             : "SAFE LANDING ON";
     }
 
@@ -239,14 +244,14 @@ internal static class SafeLanding
         }
     });
 
-    // Once a second while you're low with safe landing on: the numbers it's working from, in
+    // Once a second while you're low and coming down with safe landing on: the numbers it's working from, in
     // the log, to help track down problems. (Only heights and speeds - nothing personal.)
     private static long _nextDiagnose;
     private static void Diagnose(Reading r, Vector3? ship, float descent, Vector3 player)
     {
         long now = Environment.TickCount64;
-        if (now < _nextDiagnose || r.Ground > 400)
-            return;
+        if (now < _nextDiagnose || r.Ground > 400 || descent < 5)
+            return;                                 // only while you're actually coming down
         _nextDiagnose = now + 1000;
         static string D(Vector3? v, Vector3 down) => v is { } x ? $"{Vector3.Dot(x, down):0.0} down / {x.Length():0.0} total" : "none";
         Log.Write($"Safe landing: {r.Ground:0} m up, safe {SafeDescent(r.Ground, _speed, _height, _braking):0.0} m/s, coming down {descent:0.0} m/s "
@@ -307,12 +312,15 @@ internal static class SafeLanding
         Vector3 down = Keen.VRage.Core.WorldTransform.TransformDirectionInv(r.Down, ship);
         Vector3 m = player;
 
-        // 1. Ease off any thrust you're adding downwards: all of it at the safe speed.
-        float pushingDown = Vector3.Dot(m, down);
-        if (pushingDown > 0)
+        // 1. Ease off the keys that push you downwards: to nothing at the safe speed. The whole
+        //    key is eased, by how much of it points down - so with the ship tilted, your "down"
+        //    key doesn't carry on pushing you sideways (a purely sideways key isn't touched).
+        float pushingDown = Vector3.Dot(m, down), pressed = m.Length();
+        if (pushingDown > 0 && pressed > 0.001f)
         {
             float keep = Math.Clamp((limit - descent) / fade, 0f, 1f);
-            m -= down * (pushingDown * (1 - keep));
+            float share = Math.Clamp(pushingDown / pressed, 0f, 1f);
+            m *= 1 - (1 - keep) * share;
         }
         // 2. Too fast: thrust upwards - gently just over the safe speed, fully when well over.
         float over = descent - limit;
