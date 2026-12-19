@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.7
+
+- **Fixed: a little sideways drift near the ground while safe landing was braking.** Its
+  braking thrust had small sideways parts (a few percent) whenever the ship wasn't exactly
+  level, and any thrust on an axis switches the game's inertia dampeners off for that axis.
+  On a roughly level ship it now brakes with the up thrusters only, so the dampeners keep
+  holding the ship still sideways.
+
 ## 0.5.6
 
 - **Fixed: holding "down" from a hover made the ship drift sideways** when it wasn't perfectly

@@ -356,6 +356,14 @@ internal static class SafeLanding
         }
         // That direction (down, or the way you're moving), in the ship's own frame.
         Vector3 down = Keen.VRage.Core.WorldTransform.TransformDirectionInv(against, ship);
+        // If that's nearly along one of the ship's own axes (a roughly level ship coming
+        // straight down), brake along that axis ONLY. Any thrust on an axis - even 3% -
+        // switches the game's inertia dampeners off for that axis, and the ship then drifts
+        // that way. Leaving the other axes untouched lets the dampeners keep holding them.
+        float ax = Math.Abs(down.X), ay = Math.Abs(down.Y), az = Math.Abs(down.Z);
+        if (ay >= 0.9f) down = new Vector3(0, Math.Sign(down.Y), 0);
+        else if (ax >= 0.9f) down = new Vector3(Math.Sign(down.X), 0, 0);
+        else if (az >= 0.9f) down = new Vector3(0, 0, Math.Sign(down.Z));
 
         // The safe speed for where you'll be in a moment (so it starts slowing a little early).
         float limit = SafeDescent(r.Ground - Math.Max(0, descent) * HeightLead, _touchdown, _braking);
