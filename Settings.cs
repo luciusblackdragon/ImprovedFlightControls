@@ -8,11 +8,11 @@
 //     autolevel_strength=1.0           how firmly it levels (0.2 = gentle .. 2 = firm)
 //     safelanding=off                  safe landing on or off (remembered between games)
 //     safelanding_key=Keyboard::I      the key that switches safe landing on and off
-//     safelanding_speed=15             safe landing's descent speed near the ground (m/s, 5..50)
-//     safelanding_height=100           ...below this height above the ground (m, 20..500); higher
-//                                      up it allows faster descents, see safelanding_braking
-//     safelanding_braking=3            how gently it slows your descent (m/s², 1..8): it allows
-//                                      only descent speeds it can brake from at this rate
+//     safelanding_touchdown_mph=7      the descent speed safe landing brings you to at the ground,
+//                                      in miles per hour (2..34; 7 mph is about 3 m/s or 11 km/h).
+//                                      The game shows it in your speedometer's unit.
+//     safelanding_braking=2            how gently it slows your descent (m/s², 1..8): higher up
+//                                      it allows only descent speeds it can brake from at this rate
 //     compass=on                       the line compass across the top of the screen
 //
 //   Every setting can also be changed in game, on the plugin's settings page; keys can also
@@ -36,9 +36,9 @@ internal static class Settings
     private static string _levelKey = DefaultLevelKey;
     private static double _strength = 1.0;
     private static bool _landing;
-    private static double _braking = 3;
+    private static double _braking = 2;
     private static string _landingKey = DefaultLandingKey;
-    private static double _landingSpeed = 15, _landingHeight = 100;
+    private static double _touchdownMph = 7;
     private static bool _compass = true;
 
     /// <summary>Called with a short message when the file can't be read or written.</summary>
@@ -56,8 +56,10 @@ internal static class Settings
     public static bool SafeLanding { get { Load(); lock (Lock) return _landing; } }
     public static double LandingBraking { get { Load(); lock (Lock) return _braking; } }
     public static string LandingKey { get { Load(); lock (Lock) return _landingKey; } }
-    public static double LandingSpeed { get { Load(); lock (Lock) return _landingSpeed; } }
-    public static double LandingHeight { get { Load(); lock (Lock) return _landingHeight; } }
+    /// <summary>Miles per hour in one metre per second.</summary>
+    public const double MphPerMs = 2.23694;
+    /// <summary>Safe landing's touchdown speed, in miles per hour (the unit it's kept in).</summary>
+    public static double LandingTouchdownMph { get { Load(); lock (Lock) return _touchdownMph; } }
     public static bool Compass { get { Load(); lock (Lock) return _compass; } }
 
     public static void SetLevelKey(string key) { if (IsKeyName(key)) Change(() => _levelKey = key); }
@@ -65,8 +67,7 @@ internal static class Settings
     public static void SetStrength(double v) => Change(() => _strength = Math.Clamp(Math.Round(v, 2), 0.2, 2));
     public static void SetSafeLanding(bool on) => Change(() => _landing = on);
     public static void SetLandingBraking(double v) => Change(() => _braking = Math.Clamp(Math.Round(v, 1), 1, 8));
-    public static void SetLandingSpeed(double v) => Change(() => _landingSpeed = Math.Clamp(Math.Round(v), 5, 50));
-    public static void SetLandingHeight(double v) => Change(() => _landingHeight = Math.Clamp(Math.Round(v), 20, 500));
+    public static void SetLandingTouchdownMph(double v) => Change(() => _touchdownMph = Math.Clamp(Math.Round(v, 1), 2, 34));
     public static void SetCompass(bool on) => Change(() => _compass = on);
 
     private static void Change(Action set)
@@ -100,8 +101,7 @@ internal static class Settings
                         case "autolevel_strength" when Number(value, 0.2, 2) is double v: _strength = v; break;
                         case "safelanding": _landing = value.Equals("on", StringComparison.OrdinalIgnoreCase); break;
                         case "safelanding_key" when IsKeyName(value): _landingKey = value; break;
-                        case "safelanding_speed" when Number(value, 5, 50) is double v: _landingSpeed = v; break;
-                        case "safelanding_height" when Number(value, 20, 500) is double v: _landingHeight = v; break;
+                        case "safelanding_touchdown_mph" when Number(value, 2, 34) is double v: _touchdownMph = v; break;
                         case "safelanding_braking" when Number(value, 1, 8) is double v: _braking = v; break;
                         case "compass": _compass = !value.Equals("off", StringComparison.OrdinalIgnoreCase); break;
                     }
@@ -139,8 +139,7 @@ internal static class Settings
                  + $"autolevel_strength={_strength.ToString("0.##", c)}\n"
                  + $"safelanding={(_landing ? "on" : "off")}\n"
                  + $"safelanding_key={_landingKey}\n"
-                 + $"safelanding_speed={_landingSpeed.ToString("0", c)}\n"
-                 + $"safelanding_height={_landingHeight.ToString("0", c)}\n"
+                 + $"safelanding_touchdown_mph={_touchdownMph.ToString("0.#", c)}\n"
                  + $"safelanding_braking={_braking.ToString("0.#", c)}\n"
                  + $"compass={(_compass ? "on" : "off")}\n";
         try

@@ -4,12 +4,12 @@
 // IN PLAIN ENGLISH
 //   When safe landing is switched on (I, or Settings > Plugins), every height above the
 //   ground has a safe DESCENT speed - the speed you can still slow down from, gently, before
-//   you reach the ground:
-//     below 100 m      15 m/s (the "landing speed")
-//     higher up        faster: about 29 m/s at 200 m, 40 m/s at 300 m (with the normal
-//                      braking of 3 m/s²; "braking" in the settings changes how fast)
-//   So holding "down" from 200 m gives a firm descent that slows as you get lower, instead
-//   of a big downward thruster building up speed you can't stop in time.
+//   you touch the ground. It shrinks all the way down:
+//     at the ground    the "touchdown speed": 7 mph (about 3 m/s), a gentle landing
+//     higher up        faster: about 14 mph at 10 m, 31 mph at 50 m, 45 mph at 100 m (with
+//                      the normal braking of 2 m/s²; "braking" in the settings changes it)
+//   So holding "down" from 200 m gives a firm descent that keeps slowing as you get lower,
+//   right down to a soft touchdown, instead of building up speed you can't stop in time.
 //
 //   1. While you're coming down slower than that, your keys work as normal - except that,
 //      as you get close to the safe speed, the "down" key is eased off, and at the safe
@@ -21,7 +21,9 @@
 //
 //   "Height" is your height above the GROUND, from the plugin's ground altimeter (never sea
 //   level). The flight HUD shows "SAFE LANDING ON/OFF", and "SAFE LANDING - MAX DESCENT
-//   29 m/s" (the safe speed for where you are) while it's easing off or braking.
+//   31 mph" (the safe speed for where you are, in your speedometer's unit) while it's easing
+//   off or braking. The setting is kept in miles per hour and shown in your speedometer's
+//   unit; the sums in this file are in metres per second.
 //
 // HOW (works the same in single player and on any server)
 //   Your cockpit tells the game which thrust keys you're pressing (a "movement" value; on a
@@ -54,10 +56,15 @@ internal static class SafeLanding
     /// <summary>The height reading is used only while this fresh (ms).</summary>
     private const long FreshMs = 500;
     /// <summary>
-    /// The "down" key fades out over this much speed (m/s) below the safe speed (or a fifth of
-    /// the safe speed, if that's more), so the descent levels off smoothly instead of jerking.
+    /// The "down" key fades out over this much speed (m/s) below the safe speed (or a quarter
+    /// of the safe speed, if that's more), so the descent levels off smoothly instead of jerking.
     /// </summary>
-    private const float FadeBand = 4;
+    private const float FadeBand = 1.5f;
+    /// <summary>
+    /// The altimeter measures from the cockpit, which sits a little above the ship's feet: this
+    /// much height (m) counts as "on the ground" already.
+    /// </summary>
+    private const float Clearance = 3;
 
     /// <summary>One height reading from the altimeter: never changed once made, so threads can share it.</summary>
     private sealed record Reading(Vector3D Position, Vector3 Down, float Ground, long Time, Vector3? Velocity, Vector3? HudVelocity);
@@ -65,7 +72,7 @@ internal static class SafeLanding
 
     // A copy of the settings, kept in plain fields so the cockpit tick never takes a lock.
     private static volatile bool _on;
-    private static volatile float _speed = 15, _height = 100, _braking = 3;
+    private static volatile float _touchdown = 3, _braking = 2;
 
     // For the HUD: until when it's holding you back, and the safe speed it's holding you to.
     private static long _limitingUntil;
@@ -101,8 +108,7 @@ internal static class SafeLanding
 
     private static void ReadSettings()
     {
-        _speed = (float)Settings.LandingSpeed;
-        _height = (float)Settings.LandingHeight;
+        _touchdown = (float)(Settings.LandingTouchdownMph / Settings.MphPerMs);   // kept in mph, worked with in m/s
         _braking = (float)Settings.LandingBraking;
         _on = Settings.SafeLanding;     // the HUD picks the change up within a tenth of a second
     }
@@ -154,14 +160,14 @@ internal static class SafeLanding
     }
 
     /// <summary>
-    /// The safe descent speed at this height above the ground (m/s): the landing speed below
-    /// the set height, and above it the fastest descent that can still be slowed to the
-    /// landing speed by the set height, braking at the set rate (v² = v₀² + 2·a·d).
+    /// The safe descent speed at this height above the ground (m/s): the touchdown speed at the
+    /// ground, and above it the fastest descent that can still be slowed to the touchdown speed
+    /// by the time you're down, braking at the set rate (v² = v₀² + 2·a·height).
     /// </summary>
-    public static float SafeDescent(float ground, float speed, float height, float braking)
+    public static float SafeDescent(float ground, float touchdown, float braking)
     {
-        float above = Math.Max(0, ground - height);
-        return MathF.Sqrt(speed * speed + 2 * braking * above);
+        float above = Math.Max(0, ground - Clearance);
+        return MathF.Sqrt(touchdown * touchdown + 2 * braking * above);
     }
 
     // ---------------------------------------------------------------- the cockpit tick
@@ -253,8 +259,9 @@ internal static class SafeLanding
         if (now < _nextDiagnose || r.Ground > 400 || descent < 5)
             return;                                 // only while you're actually coming down
         _nextDiagnose = now + 1000;
-        static string D(Vector3? v, Vector3 down) => v is { } x ? $"{Vector3.Dot(x, down):0.0} down / {x.Length():0.0} total" : "none";
-        Log.Write($"Safe landing: {r.Ground:0} m up, safe {SafeDescent(r.Ground, _speed, _height, _braking):0.0} m/s, coming down {descent:0.0} m/s "
+        const float Mph = (float)Settings.MphPerMs;
+        static string D(Vector3? v, Vector3 down) => v is { } x ? $"{Vector3.Dot(x, down) * Mph:0} down / {x.Length() * Mph:0} total" : "none";
+        Log.Write($"Safe landing: {r.Ground:0} m up, safe {SafeDescent(r.Ground, _touchdown, _braking) * Mph:0} mph, coming down {descent * Mph:0} mph "
             + $"(ship {D(ship, r.Down)}, speedometer {D(r.HudVelocity, r.Down)}, altimeter {D(r.Velocity, r.Down)}), keys {player}, sent {_written?.ToString() ?? "your keys"}.");
     }
 
@@ -302,8 +309,8 @@ internal static class SafeLanding
             return null;
         Diagnose(r, shipVelocity, descent, player);
 
-        float limit = SafeDescent(r.Ground, _speed, _height, _braking);
-        float fade = Math.Max(FadeBand, limit * 0.2f);
+        float limit = SafeDescent(r.Ground, _touchdown, _braking);
+        float fade = Math.Max(FadeBand, limit * 0.25f);
         if (descent < limit - fade)
             return null;                                     // comfortably slow: your keys as they are
         _shownLimit = limit;

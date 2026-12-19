@@ -10,6 +10,7 @@
 | `Game/AutoLevel.cs` | Keeps the ship (or your jetpacking character) wings-level. |
 | `Game/SafeLanding.cs` | Safe landing: a safe descent speed for every height above the ground. |
 | `Game/Compass.cs` | The line compass at the top of the screen. |
+| `Game/SpeedUnits.cs` | Writes speeds in your speedometer's unit (m/s, km/h, mph), with the game's own converter. |
 | `Game/Keys.cs` | The two keys (auto-level, safe landing): tap to switch, hold to change. |
 | `Game/PluginSettingsTab.cs` | The **Plugins** tab in the game's Settings screen, built from the game's own controls. |
 | `Game/FlightSettingsPage.cs` | This plugin's section of that tab. |
@@ -80,10 +81,16 @@ or switch auto-level off, the game gets exactly your own keys back.
 
 ## Safe landing
 
-Every height above the ground has a safe descent speed: the landing speed (15 m/s) below the
-set height (100 m), and above it the fastest descent that can still be slowed to the landing
-speed by the set height, braking at the set rate (3 m/s²): `v = sqrt(15² + 2 × 3 × (height − 100))`.
-That gives about 29 m/s at 200 m and 40 m/s at 300 m.
+Every height above the ground has a safe descent speed: the touchdown speed (7 mph, about
+3 m/s) at the ground, and above it the fastest descent that can still be slowed to the
+touchdown speed by the time you're down, braking at the set rate (2 m/s²):
+`v = sqrt(touchdown² + 2 × braking × height)`. That gives about 14 mph at 10 m, 31 mph at 50 m
+and 45 mph at 100 m. The altimeter measures from the cockpit, so the last 3 m count as "on the
+ground".
+
+The touchdown speed is kept in miles per hour (`settings.txt`) and shown in your speedometer's
+unit, using the game's own speed converter (`Game/SpeedUnits.cs`); the sums are done in metres
+per second.
 
 1. Ten times a second, the ground altimeter's height reading is handed to safe landing, with
    the ship's position and which way is down (towards the planet's centre).
@@ -94,8 +101,8 @@ That gives about 29 m/s at 200 m and 40 m/s at 300 m.
    cockpit's "movement" value: which thrust keys you're pressing, in the ship's own frame, the
    value the game uses for thrust and sends to the server. It reads the ship's velocity and
    works out how fast you're coming down.
-3. Within a few m/s of the safe speed (4 m/s, or a fifth of the safe speed if that's more),
-   any thrust you're adding downwards is faded out, to none at the safe speed. Over the safe
+3. Close to the safe speed (within 1.5 m/s, or a quarter of the safe speed if that's more),
+   the keys pushing you downwards are faded out, to nothing at the safe speed. Over the safe
    speed, it also adds upward thrust: gently just over, fully when 4 m/s or more over.
    Sideways, forward/back and upward keys are never reduced.
 4. The moment it isn't needed, your own value is put back exactly. If you press or release a
@@ -157,9 +164,8 @@ Settings → Plugins tab instead):
 | `autolevel_strength=1.0` | 1.0 | How firmly it levels, 0.2 (gentle) to 2 (firm). |
 | `safelanding=off` | off | Safe landing on or off. |
 | `safelanding_key=Keyboard::I` | I | Safe landing's key. |
-| `safelanding_speed=15` | 15 | Landing speed: the descent speed allowed below the height, 5 to 50 m/s. |
-| `safelanding_height=100` | 100 | Below this height above the ground, only the landing speed is allowed, 20 to 500 m. |
-| `safelanding_braking=3` | 3 | Higher up, it allows only descent speeds it can slow to the landing speed from at this rate, 1 to 8 m/s². |
+| `safelanding_touchdown_mph=7` | 7 | Descent speed at the ground, in miles per hour, 2 to 34 (7 mph is about 3 m/s or 11 km/h). |
+| `safelanding_braking=2` | 2 | Higher up, it allows only descent speeds it can slow down from at this rate before the ground, 1 to 8 m/s². |
 | `compass=on` | on | The line compass. |
 
 ## When the game updates

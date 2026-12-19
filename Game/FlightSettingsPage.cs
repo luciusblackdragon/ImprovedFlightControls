@@ -5,7 +5,7 @@
 //   The switches, sliders and keys for this plugin, shown on the PLUGINS tab of the game's
 //   Settings screen (main menu or Escape menu), in the game's own style:
 //     Auto-level     on/off, strength, key
-//     Safe landing   on/off, landing speed, height above the ground, braking, key
+//     Safe landing   on/off, touchdown speed (in your speedometer's unit), braking, key
 //     Compass        on/off
 //   Every change is saved straight away (settings.txt) and works at once.
 //   Clicking a key button waits for the next key you press (Esc cancels).
@@ -38,16 +38,18 @@ internal static class FlightSettingsPage
 
         // ---- safe landing
         page.Children.Add(PluginSettingsTab.OnOff("Safe landing",
-            "Limits how fast you come down near the ground: slower the lower you are. Eases off your down thrust, and thrusts up if you're coming down too fast. Works in single player and on servers.",
+            "Limits how fast you come down: slower the lower you are, down to a gentle touchdown. Eases off your down thrust, and thrusts up if you're coming down too fast. Works in single player and on servers.",
             Settings.SafeLanding, Settings.SetSafeLanding));
-        page.Children.Add(PluginSettingsTab.Slider("Safe landing speed (m/s)",
-            "How fast you may come down near the ground, in metres per second. 15 m/s is 54 km/h or 34 mph; the HUD shows it in your speedometer's unit.",
-            5, 50, Settings.LandingSpeed, 0, Settings.SetLandingSpeed));
-        page.Children.Add(PluginSettingsTab.Slider("Safe landing height (m)",
-            "Below this height above the GROUND (the plugin's ground altimeter, not sea level), you may come down only at the landing speed. Higher up, faster descents are allowed.",
-            20, 500, Settings.LandingHeight, 0, Settings.SetLandingHeight));
-        page.Children.Add(PluginSettingsTab.Slider("Safe landing braking (m/s²)",
-            "How quickly it lets you come down from higher up: it allows only descent speeds it can slow to the landing speed from at this rate. Lower is gentler and slower; higher is quicker but needs stronger up thrusters.",
+        // The touchdown speed is kept in miles per hour and shown in your speedometer's unit
+        // (m/s, km/h or mph - whatever the game is set to).
+        double shownPerMph = SpeedUnits.PerMetrePerSecond() / Settings.MphPerMs;
+        string unit = SpeedUnits.Label();
+        page.Children.Add(PluginSettingsTab.Slider($"Safe landing touchdown speed ({unit})",
+            $"How fast you're still coming down when you reach the ground, in your speedometer's unit ({unit}). The default is gentle: 7 mph (about 3 m/s or 11 km/h). Higher up, faster descents are allowed.",
+            Math.Ceiling(2 * shownPerMph), Math.Floor(34 * shownPerMph), Math.Round(Settings.LandingTouchdownMph * shownPerMph), 0,
+            v => Settings.SetLandingTouchdownMph(v / shownPerMph)));
+        page.Children.Add(PluginSettingsTab.Slider("Safe landing braking",
+            "How quickly it lets you come down from higher up, from 1 (gentlest, slowest descent) to 8 (quickest; needs strong up thrusters). It allows only descent speeds the ship can slow down from at this rate (m/s²) before the ground.",
             1, 8, Settings.LandingBraking, 1, Settings.SetLandingBraking));
         page.Children.Add(KeyRow("Safe landing key", "Tap to switch safe landing on or off.", Keys.Landing));
 

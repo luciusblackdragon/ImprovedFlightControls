@@ -8,8 +8,8 @@ A Space Engineers 2 client plugin for the SE2 Plugin Loader. Flight aids for pil
 - **Auto-level.** Tap a key and, in gravity, your ship (or you, on a jetpack) is kept
   wings-level: roll is taken out, pitch and turning are yours.
 - **Safe landing.** Tap a key and your ship can't come down faster than is safe for its height
-  above the ground: 15 m/s under 100 m, a little faster higher up. Your own thrusters do the
-  braking. The HUD always shows whether it's on.
+  above the ground: slower the lower you are, down to a gentle 7 mph touchdown. Your own
+  thrusters do the braking. The HUD always shows whether it's on.
 - **Compass.** Near a planet or moon, a line compass across the top of the screen shows which
   way you're looking (N, NE, E ... and the exact heading). It hides while a game screen is open.
 - **Plugin settings.** A **Plugins** tab in the game's own **Settings** screen, in the game's
@@ -76,25 +76,29 @@ where the nose points) and the gyroscopes follow it.
 1. Fly a ship near a planet or moon.
 2. Tap **I**. The flight HUD shows a blue **SAFE LANDING ON** box (grey **SAFE LANDING OFF**
    when it's off), in its own spot under the other readouts.
-3. Every height above the ground gets a safe descent speed: **15 m/s below 100 m**, and higher
-   up a bit faster, so you can still slow to 15 m/s by 100 m. With the normal braking that's
-   about **29 m/s at 200 m** and **40 m/s at 300 m**.
-4. Hold "down" from 200 m and the ship comes down firmly, slowing as it gets lower. As you
-   get close to the safe speed your down thrust is eased off, and at the safe speed it does
-   nothing. If you're coming down faster than that (falling, or arriving fast from higher
-   up), it thrusts upwards: gently just over, fully when well over. While it's doing either,
-   the box says **SAFE LANDING - MAX DESCENT 29 m/s** (the safe speed where you are), in
-   whichever unit your speedometer uses: 15 m/s is 54 km/h or 34 mph.
+3. Every height above the ground gets a safe descent speed, and it keeps shrinking all the way
+   down: about **45 mph at 100 m**, **31 mph at 50 m**, **14 mph at 10 m**, and **7 mph** (a
+   gentle 3 m/s) as you touch the ground.
+4. Hold "down" from 200 m and the ship comes down firmly, slowing as it gets lower, to a soft
+   landing. As you get close to the safe speed your down key is eased off, and at the safe
+   speed it does nothing. If you're coming down faster than that (falling, or arriving fast
+   from higher up), it thrusts upwards: gently just over, fully when well over. While it's
+   doing either, the box says **SAFE LANDING - MAX DESCENT 31 mph** (the safe speed where you
+   are).
 5. Only your downward speed is limited. Flying sideways or climbing near the ground isn't.
 6. Tap **I** again to switch it off. It's remembered between games.
+
+**Units.** The plugin's speeds are kept in miles per hour and shown in whatever unit your
+speedometer uses (m/s, km/h or mph, under the game's Settings → Game), on the HUD and in the
+settings, so they always match the number beside them.
 
 The height is your height above the GROUND, as the plugin's own ground altimeter shows it (not
 the game's sea-level altimeter). It works like you would by hand, through your cockpit's
 thrust keys: letting go of "down" and pressing "up". So it works the same in single player and
 on any server, and the server doesn't need the plugin. Your own keys go back the moment it's no
-longer needed. Under **Settings → Plugins** you can change the landing speed, the height, and
-the braking: lower braking is gentler and slower from high up, higher is quicker but needs
-stronger up thrusters.
+longer needed. Under **Settings → Plugins** you can change the touchdown speed and the
+braking (1 to 8): lower braking is gentler and slower from high up, higher is quicker but
+needs stronger up thrusters.
 
 - Auto-level only turns the ship as fast as its gyroscopes allow, so a big ship with few gyros
   levels slowly.

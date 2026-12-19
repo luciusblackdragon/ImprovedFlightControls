@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.5.0
+
+- **Safe landing now brings you down to a gentle touchdown.** The safe descent speed keeps
+  shrinking all the way to the ground - about 45 mph at 100 m, 31 mph at 50 m, 14 mph at 10 m
+  and 7 mph (3 m/s) as you touch down - instead of levelling off at 15 m/s (34 mph) below
+  100 m, which was still a hard landing.
+- **Speeds are in your speedometer's unit everywhere**: on the HUD and on the Settings → Plugins
+  tab. The touchdown speed is kept in miles per hour and converted to whatever the game's
+  speedometer is set to (m/s, km/h or mph).
+- Settings: **Touchdown speed** replaces "landing speed" and "height". Braking now starts at 2.
+  (`safelanding_speed` and `safelanding_height` in settings.txt are no longer used.)
+
 ## 0.4.3
 
 - **The HUD shows the safe descent speed in your speedometer's unit** (m/s, km/h or mph, from

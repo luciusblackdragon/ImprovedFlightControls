@@ -302,7 +302,7 @@ internal static class GroundAltimeter
     {
         IBrush on = Blue(), off = Grey();
         string? shownLanding = null;
-        Avalonia.Data.Converters.IValueConverter? converter = null;
+        SafeLanding.FormatSpeed = v => SpeedUnits.Format(v, landing);
         var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(100) };
         timer.Tick += (_, _) => _feature.Run(() =>
         {
@@ -321,15 +321,7 @@ internal static class GroundAltimeter
 
             // Safe landing: always shown while flying (on or off), so you know which it is.
             // Its speed is written the way the game's speedometer writes speeds (m/s, km/h or
-            // mph, whichever you picked in the game's settings), using the game's own converter.
-            if (converter == null && landing.TryFindResource("UISpeedUnitConverter", landing.ActualThemeVariant, out var found))
-                converter = found as Avalonia.Data.Converters.IValueConverter;
-            if (converter is { } c)
-                SafeLanding.FormatSpeed = v =>
-                {
-                    try { return c.Convert(v, typeof(string), null, System.Globalization.CultureInfo.CurrentCulture) as string is { Length: > 0 } text ? text : $"{v:0} m/s"; }
-                    catch { return $"{v:0} m/s"; }
-                };
+            // mph, whichever you picked in the game's settings): see Game\SpeedUnits.cs.
             SafeLanding.UpdateHud();
             string? landingLine = FlightStatus.Landing;
             landing.IsVisible = landingLine != null && original.IsEffectivelyVisible;
