@@ -259,12 +259,13 @@ internal static unsafe class SafeLanding
             }
             return;
         }
+        // The HUD says LIMITING for as long as it's braking (not only when the value changes).
+        Interlocked.Exchange(ref _limitingUntil, Environment.TickCount64 + 400);
         if (_written is { } prev && prev == m)
             return;
         data.Set(new ControlData { Movement = m, Rotation = control.Rotation });
         _written = m;
         _writtenFor = grid;
-        Interlocked.Exchange(ref _limitingUntil, Environment.TickCount64 + 400);
         if (!_loggedClient) { _loggedClient = true; Log.Write("Safe landing is braking through the cockpit's thrust input (first time this session)."); }
     });
 

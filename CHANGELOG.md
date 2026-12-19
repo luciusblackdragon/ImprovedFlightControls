@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.4
+
+- **The LIMITING box stays up the whole time safe landing is braking** on a server. It used to
+  flash once and disappear while the braking carried on, which looked like it wasn't working.
+
 ## 0.3.3
 
 - **Safe landing look-ahead** (Settings → Plugins, off to start with): coming down fast, safe
