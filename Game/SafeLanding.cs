@@ -120,6 +120,8 @@ internal static class SafeLanding
         // The adjusting happens just before your PC's world ticks - the same place your own key
         // presses take effect - so it's used for thrust and sent to the server like a key press.
         f.Prefix(typeof(Scene), "Tick", typeof(SafeLanding), nameof(TickPrefix));
+        // Right after the cockpit writes your keys (it does so whenever a movement key changes).
+        f.Postfix(typeof(CockpitInputHandlerComponent), "UpdateControlData", typeof(SafeLanding), nameof(KeysPostfix));
         _observedBlock = f.NeedField(typeof(CockpitInputHandlerComponent), "_observedBlock");
         // Leaving the seat (or the cockpit switching off): put your own keys back first, so
         // the ship isn't left with safe landing's thrust.
@@ -227,6 +229,23 @@ internal static class SafeLanding
         Interlocked.Exchange(ref _flyingSeen, Environment.TickCount64);
     });
 
+    // What the cockpit last wrote for your keys, waiting to be picked up by the next tick.
+    // (A boxed value swapped in one step, in case the cockpit runs on another thread.)
+    private static object? _freshKeys;
+
+    /// <summary>
+    /// Right after the cockpit writes your movement keys: remember exactly what it wrote. This
+    /// is how safe landing knows what YOU are pressing even when that looks the same as the
+    /// value it last sent itself (for example, you let go of "down" while it was sending
+    /// almost nothing) - without it, it could go on believing a key was still held.
+    /// </summary>
+    private static void KeysPostfix(CockpitInputHandlerComponent __instance) => _feature.Run(() =>
+    {
+        if (_observedBlock!.GetValue(__instance) is CubeBlockComponent { Grid: { } grid }
+            && grid.Entity.Data.TryGet<ControlData>(out var control))
+            Volatile.Write(ref _freshKeys, control.Movement);
+    });
+
     /// <summary>
     /// Just before a world ticks. For your PC's world, while you're in a cockpit: while you'd
     /// come down too fast, adjusts the movement value the cockpit hands the game (and the
@@ -251,8 +270,14 @@ internal static class SafeLanding
         // Flying a different ship now? Give the last one its own keys back first.
         if (_written != null && !ReferenceEquals(_writtenFor, grid))
             Restore();
-        // Whose value is it? If it isn't (close to) what we wrote, it's yours.
-        if (_written is not { } w || !Near(control.Movement, w))
+        // Whose value is it? The cockpit just wrote your keys: it's yours, for certain.
+        if (Interlocked.Exchange(ref _freshKeys, null) is Vector3 fresh)
+        {
+            _player = fresh;
+            _written = null;
+        }
+        // Otherwise, if it isn't (close to) what we wrote, it's yours.
+        else if (_written is not { } w || !Near(control.Movement, w))
         {
             _player = control.Movement;
             _written = null;

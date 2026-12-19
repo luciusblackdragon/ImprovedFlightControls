@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.8
+
+- **Fixed: safe landing could go on believing "down" was still held after you let go**, if you
+  released the key at a moment when it was sending almost no thrust. It would then keep a
+  little down thrust on - even sitting on the ground, using power. It now takes your keys
+  straight from the cockpit each time they change, so it can't mistake its own value for yours.
+
 ## 0.5.7
 
 - **Fixed: a little sideways drift near the ground while safe landing was braking.** Its
