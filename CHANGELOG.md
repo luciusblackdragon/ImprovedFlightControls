@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.4.2
+
+- **Safe landing reads your descent speed the way the game's speedometer does**, and uses the
+  fastest of three readings (the ship's physics, the speedometer's, and the altimeter's), so a
+  reading that lags behind can't let you come down too fast. On a server it was reading about
+  11 m/s while the speedometer showed 45, so it barely acted.
+- While you're under 400 m with safe landing on, the log gets one line a second with the
+  heights and speeds it's working from, to help track down problems. It contains only
+  heights, speeds and key values.
+
 ## 0.4.1
 
 - **Safe landing now actually reaches the server.** It changed your thrust keys from inside the

@@ -60,7 +60,7 @@ internal static class SafeLanding
     private const float FadeBand = 4;
 
     /// <summary>One height reading from the altimeter: never changed once made, so threads can share it.</summary>
-    private sealed record Reading(Vector3D Position, Vector3 Down, float Ground, long Time, Vector3? Velocity);
+    private sealed record Reading(Vector3D Position, Vector3 Down, float Ground, long Time, Vector3? Velocity, Vector3? HudVelocity);
     private static volatile Reading? _reading;
 
     // A copy of the settings, kept in plain fields so the cockpit tick never takes a lock.
@@ -124,7 +124,7 @@ internal static class SafeLanding
     }
 
     /// <summary>The ground altimeter's latest reading for the ship you're flying.</summary>
-    public static void Report(Vector3D position, Vector3 down, float ground)
+    public static void Report(Vector3D position, Vector3 down, float ground, Vector3? hudVelocity = null)
     {
         if (!float.IsFinite(ground)) { _reading = null; return; }
         long now = Environment.TickCount64;
@@ -136,7 +136,7 @@ internal static class SafeLanding
             var moved = position - prev.Position;
             velocity = (Vector3)(moved * (1000.0 / (now - prev.Time)));
         }
-        _reading = new Reading(position, down, ground, now, velocity);
+        _reading = new Reading(position, down, ground, now, velocity, hudVelocity);
     }
 
     /// <summary>Ten times a second, from the HUD: the line it should show.</summary>
@@ -239,6 +239,20 @@ internal static class SafeLanding
         }
     });
 
+    // Once a second while you're low with safe landing on: the numbers it's working from, in
+    // the log, to help track down problems. (Only heights and speeds - nothing personal.)
+    private static long _nextDiagnose;
+    private static void Diagnose(Reading r, Vector3? ship, float descent, Vector3 player)
+    {
+        long now = Environment.TickCount64;
+        if (now < _nextDiagnose || r.Ground > 400)
+            return;
+        _nextDiagnose = now + 1000;
+        static string D(Vector3? v, Vector3 down) => v is { } x ? $"{Vector3.Dot(x, down):0.0} down / {x.Length():0.0} total" : "none";
+        Log.Write($"Safe landing: {r.Ground:0} m up, safe {SafeDescent(r.Ground, _speed, _height, _braking):0.0} m/s, coming down {descent:0.0} m/s "
+            + $"(ship {D(ship, r.Down)}, speedometer {D(r.HudVelocity, r.Down)}, altimeter {D(r.Velocity, r.Down)}), keys {player}, sent {_written?.ToString() ?? "your keys"}.");
+    }
+
     private static bool Near(Vector3 a, Vector3 b) => (a - b).LengthSquared() < 1e-6f;
 
     /// <summary>Puts your own movement value back on the ship safe landing last adjusted.</summary>
@@ -270,14 +284,20 @@ internal static class SafeLanding
             return null;
         if (Environment.TickCount64 - r.Time > FreshMs)
             return null;
-        // The ship's own velocity, unless it's missing or far from what the altimeter measured
-        // (the copy on your PC might not be kept up to date on some servers).
-        Vector3? best = shipVelocity is { } sv && (r.Velocity is not { } rv || (sv - rv).LengthSquared() < 5 * 5) ? sv : r.Velocity;
-        if (best is not { } v || r.Down == default)
+        if (r.Down == default)
             return null;
+        // How fast you're coming down. Three readings of it - the ship's physics on your PC, the
+        // one the game's speedometer shows, and the altimeter's own position change - and the
+        // FASTEST is used, so one that lags behind can't let you come down too fast.
+        float descent = float.NaN;
+        foreach (var v in new[] { shipVelocity, r.HudVelocity, r.Velocity })
+            if (v is { } vel && float.IsFinite(vel.X))
+                descent = float.IsNaN(descent) ? Vector3.Dot(vel, r.Down) : Math.Max(descent, Vector3.Dot(vel, r.Down));
+        if (float.IsNaN(descent))
+            return null;
+        Diagnose(r, shipVelocity, descent, player);
 
         float limit = SafeDescent(r.Ground, _speed, _height, _braking);
-        float descent = Vector3.Dot(v, r.Down);              // how fast you're coming down (m/s)
         float fade = Math.Max(FadeBand, limit * 0.2f);
         if (descent < limit - fade)
             return null;                                     // comfortably slow: your keys as they are

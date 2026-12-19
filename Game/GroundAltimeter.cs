@@ -106,6 +106,8 @@ internal static class GroundAltimeter
         if (_target!.GetValue(vm) is not Entity target || _tracker!.GetValue(vm) is not PlanetTrackerSessionComponent tracker)
             return float.NaN;
         Keen.VRage.Library.Mathematics.Vector3D pos = target.Data.GetWorldTransform().Position;
+        // The velocity the game's own speedometer shows (the same entity, the same data).
+        _targetVelocity = target.Data.TryGet<Keen.VRage.Physics.Data.RigidBodyData>(out var body) ? body.LinearVelocity : null;
         var closest = tracker.TryGetClosestPlanet(pos);
         if (closest is not { } found)
             return float.NaN;
@@ -136,12 +138,14 @@ internal static class GroundAltimeter
         return float.IsFinite(height) ? Reported(pos, planet, height) : float.NaN;
     }
 
+    private static Vector3? _targetVelocity;
+
     /// <summary>Hands the reading to safe landing too (with which way is down), then returns it.</summary>
     private static float Reported(Keen.VRage.Library.Mathematics.Vector3D pos, PlanetTrackerSessionComponent.Planet planet, float height)
     {
         Keen.VRage.Library.Mathematics.Vector3D toCentre = planet.Transform.Position - pos;
         double len = toCentre.Length();
-        SafeLanding.Report(pos, len > 1 ? (Vector3)(toCentre / len) : default, height);
+        SafeLanding.Report(pos, len > 1 ? (Vector3)(toCentre / len) : default, height, _targetVelocity);
         return height;
     }
 
