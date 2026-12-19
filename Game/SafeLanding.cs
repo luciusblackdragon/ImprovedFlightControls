@@ -33,12 +33,21 @@
 //   Step 1 runs where the game updates its HUD figures; step 2 runs on the game's worker
 //   threads, so it only reads one small snapshot and a few numbers - no locks, no searching.
 //
-// SINGLE PLAYER / HOSTING
-//   The ship's thrust is worked out on the machine running the world. Safe landing works in
-//   single player and when you host. On someone else's server it can't change your thrust.
+// ON A SERVER (works everywhere)
+//   On a dedicated or someone else's server, the ship's thrust is worked out on the server,
+//   which doesn't have the plugin. So safe landing ALSO works the way you would by hand: your
+//   cockpit tells the server which thrust keys you're pressing (a "movement" value), and
+//   while you're low and too fast, safe landing changes that value - it lets go of any key
+//   that would make you faster and "presses" thrust against your motion, harder the faster
+//   you are. As soon as you're back under the limit, your own keys go through untouched.
+//   This runs on your PC only, every game tick while you're in the cockpit.
 // =====================================================================================
 using System.Runtime.InteropServices;
+using Keen.Game2.Client.GameSystems.PlayerControl.PlayerInput.InputHandlers;
+using Keen.Game2.Simulation.WorldObjects.CubeBlocks;
 using Keen.Game2.Simulation.WorldObjects.Movement;
+using Keen.VRage.Core.Game.Data;
+using System.Reflection;
 using Keen.Game2.Simulation.WorldObjects.Shared.Movement;
 using Keen.VRage.Core;
 using Keen.VRage.DCS.Accessors;
@@ -89,6 +98,20 @@ internal static unsafe class SafeLanding
         f.Prefix(typeof(ThrustComponent), "ComputeThrust", typeof(SafeLanding), nameof(ThrustPrefix));
     }
 
+    private static Feature _clientFeature = null!;
+    private static FieldInfo? _observedBlock;    // CockpitInputHandlerComponent._observedBlock
+
+    /// <summary>The braking done from your PC, for servers (Game\Hooks.cs: "Safe landing (servers)").</summary>
+    public static void DeclareClient(Feature f)
+    {
+        _clientFeature = f;
+        // Both run every tick while you're in a cockpit: the first in normal steering, the
+        // second in target-based gyro mode.
+        f.Postfix(typeof(CockpitInputHandlerComponent), "UpdateRotationData", typeof(SafeLanding), nameof(CockpitPostfix));
+        f.Postfix(typeof(CockpitInputHandlerComponent), "ComputeReticlePositioning", typeof(SafeLanding), nameof(CockpitPostfix));
+        _observedBlock = f.NeedField(typeof(CockpitInputHandlerComponent), "_observedBlock");
+    }
+
     /// <summary>Called once at start-up, after the features are installed.</summary>
     public static void Init()
     {
@@ -115,7 +138,7 @@ internal static unsafe class SafeLanding
     /// <summary>Tap of the safe landing key (game thread).</summary>
     public static void Toggle()
     {
-        if (!_feature.On)
+        if (!_feature.On && !_clientFeature.On)
         {
             FlightStatus.Flash("SAFE LANDING UNAVAILABLE (see log)");
             return;
@@ -143,7 +166,7 @@ internal static unsafe class SafeLanding
     /// <summary>Ten times a second, from the HUD: the line it should show.</summary>
     public static void UpdateHud()
     {
-        if (!_feature.On) { FlightStatus.Landing = null; return; }
+        if (!_feature.On && !_clientFeature.On) { FlightStatus.Landing = null; return; }
         FlightStatus.Landing = !_on ? "SAFE LANDING OFF"
             : Environment.TickCount64 < Interlocked.Read(ref _limitingUntil) ? $"SAFE LANDING - LIMITING TO {_limit:0} m/s"
             : "SAFE LANDING ON";
@@ -187,5 +210,87 @@ internal static unsafe class SafeLanding
             Interlocked.Exchange(ref _limitingUntil, now + 400);
             if (!_loggedFirst) { _loggedFirst = true; Log.Write("Safe landing is limiting speed (first time this session)."); }
         }
+    }
+
+    // ---------------------------------------------------------------- braking from your PC
+
+    // The movement value as YOU last set it with your keys, and what safe landing last wrote
+    // instead. If the game's value differs from what we wrote, you pressed or released a key.
+    private static Vector3 _player;
+    private static Vector3? _written;
+    private static object? _writtenFor;
+
+    /// <summary>
+    /// Every tick in the cockpit (your PC): while you're low and too fast, adjusts the movement
+    /// value the cockpit sends to the server; otherwise puts your own keys back.
+    /// </summary>
+    private static void CockpitPostfix(CockpitInputHandlerComponent __instance) => _clientFeature.Run(() =>
+    {
+        if (_observedBlock!.GetValue(__instance) is not CubeBlockComponent block || block.Grid is not { } grid)
+            return;
+        var data = grid.Entity.Data;
+        if (!data.TryGet<ControlData>(out var control))
+            return;
+
+        // Whose value is it? If it isn't what we wrote (or it's a different ship), it's yours.
+        if (_written is not { } w || !ReferenceEquals(_writtenFor, grid) || control.Movement != w)
+        {
+            _player = control.Movement;
+            _written = null;
+        }
+
+        Vector3? want = Brake(data.GetWorldTransform(), _player);
+        if (want is not { } m)
+        {
+            if (_written != null)
+            {
+                data.Set(new ControlData { Movement = _player, Rotation = control.Rotation });   // your keys, untouched
+                _written = null;
+            }
+            return;
+        }
+        if (_written is { } prev && prev == m)
+            return;
+        data.Set(new ControlData { Movement = m, Rotation = control.Rotation });
+        _written = m;
+        _writtenFor = grid;
+        Interlocked.Exchange(ref _limitingUntil, Environment.TickCount64 + 400);
+        if (!_loggedClient) { _loggedClient = true; Log.Write("Safe landing is braking through the cockpit's thrust input (first time this session)."); }
+    });
+
+    private static bool _loggedClient;
+
+    /// <summary>
+    /// The movement value to send instead of yours, or null to leave yours alone. Values are
+    /// thrust per direction in the ship's own frame, -1..1 (1 = full thrust that way).
+    /// </summary>
+    private static Vector3? Brake(WorldTransform ship, Vector3 player)
+    {
+        if (!_on || _reading is not { } r || r.Velocity is not { } v)
+            return null;
+        if (Environment.TickCount64 - r.Time > FreshMs)
+            return null;
+        float limit = _limit;
+        float downSpeed = Vector3.Dot(v, r.Down);
+        float lookAhead = downSpeed > limit ? (float)((downSpeed * downSpeed - limit * limit) / (2 * AssumedBraking)) : 0;
+        if (r.Ground > _height + lookAhead)
+            return null;
+
+        float speed = v.Length();
+        if (speed < limit - 1 || speed < 0.1f)
+            return null;                                   // comfortably under: your keys as they are
+        Vector3 dir = Keen.VRage.Core.WorldTransform.TransformDirectionInv(v / speed, ship);   // your motion, in the ship's frame
+
+        // Let go of any key pushing you the way you're already going...
+        Vector3 m = player;
+        float along = Vector3.Dot(m, dir);
+        if (along > 0)
+            m -= dir * along;
+        // ...and, over the limit, thrust against the motion: gently just over, fully when well over.
+        float over = speed - limit;
+        if (over > 0)
+            m -= dir * Math.Clamp(over / 4f, 0.2f, 1f);
+        m = new Vector3(Math.Clamp(m.X, -1f, 1f), Math.Clamp(m.Y, -1f, 1f), Math.Clamp(m.Z, -1f, 1f));
+        return m == player ? null : m;
     }
 }

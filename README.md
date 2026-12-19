@@ -10,7 +10,7 @@ A Space Engineers 2 client plugin for the SE2 Plugin Loader. Flight aids for pil
 - **Safe landing.** Tap a key and your ship can't go faster than 15 m/s while it's under 100 m
   above the ground. Your own thrusters do the braking. The HUD always shows whether it's on.
 - **Compass.** Near a planet or moon, a line compass across the top of the screen shows which
-  way you're looking (N, NE, E ... and the exact heading).
+  way you're looking (N, NE, E ... and the exact heading). It hides while a game screen is open.
 - **Plugin settings.** A **Plugin settings** button in the main menu and the Escape menu, with
   every setting and key of this plugin.
 
@@ -84,7 +84,9 @@ where the nose points) and the gyroscopes follow it.
 It uses the game's own speed limit, so the thrusters brake smoothly; it never grabs the ship.
 The limit is on your total speed (climbing and sideways too), and it also applies with the
 cockpit's speed boost on. Only your ship is affected, plus anything docked to it.
-If your inertia dampeners are off, it uses them only while you're too fast. The speed and the
+If your inertia dampeners are off, it uses them only while you're too fast. It works in
+single player, when hosting, and on dedicated servers (there it brakes through your cockpit's
+thrust input, as if you pressed the keys). The speed and the
 height can be changed in **Plugin settings**.
 
 ### Compass
@@ -92,7 +94,8 @@ height can be changed in **Plugin settings**.
 Near a planet or moon, a strip across the top centre of the screen shows the direction you're
 **looking**, with N, NE, E... and the exact heading (000-359°) under the centre mark. North is
 the planet's north pole, the same north as the Planet Maps plugin. It hides in space, at the
-very poles, and while the HUD is hidden. Switch it off in **Plugin settings**.
+very poles, while the HUD is hidden, and whenever a game screen (control panel, inventory,
+Escape menu, toolbar setup...) is open. Switch it off in **Plugin settings**.
 
 ### Plugin settings
 
@@ -125,8 +128,9 @@ nothing while you're typing in a text box. Everything is also in
   levels slowly.
 - In space (no gravity) auto-level does nothing; the HUD still shows it's on.
 - The HUD messages appear with the ground altimeter, so they show near planets and moons.
-- Safe landing changes your thrust on the machine running the world: it works in single
-  player and when you host, not on someone else's server.
+- On a server, safe landing brakes by adjusting your cockpit's thrust input (like pressing
+  the keys yourself), so it's a little less smooth than in single player, and needs thrusters
+  pointing the right way to brake.
 - Safe landing measures from your cockpit, like the ground altimeter. A tall ship's lowest
   point is nearer the ground than the cockpit.
 - A ship coming down very fast with weak brakes can still reach 100 m faster than 15 m/s; the

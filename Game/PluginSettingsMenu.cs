@@ -89,13 +89,23 @@ internal static class PluginSettingsMenu
             if (child is Control { Name: ButtonName })
                 return;                         // another plugin already added it
 
-        var button = new Button { Name = ButtonName, Content = "Plugin settings" };
+        // The game's menu buttons work through a "command" (its menu style shows a button with
+        // no command as greyed out), so ours gets one too. These settings are all local to your
+        // PC, so the button works the same in single player and on any server.
+        var button = new Button { Name = ButtonName, Content = "Plugin settings", Command = new Run(() => _feature.Run(() => Open(__instance))) };
         button.Classes.Add("Menu");             // the game's own menu-button look
-        button.Click += (_, _) => _feature.Run(() => Open(__instance));
         int at = Math.Max(0, panel.Children.Count - 1);   // just above the last one (exit)
         panel.Children.Insert(at, button);
         if (!_logged) { _logged = true; Log.Write("Plugin settings button added to the menu."); }
     });
+
+    /// <summary>A button command that's always available and runs one action.</summary>
+    private sealed class Run(Action action) : System.Windows.Input.ICommand
+    {
+        public event EventHandler? CanExecuteChanged { add { } remove { } }
+        public bool CanExecute(object? parameter) => true;
+        public void Execute(object? parameter) => action();
+    }
 
     // ---------------------------------------------------------------- the panel
 

@@ -8,8 +8,10 @@
 //   planet's north pole - the same north as the Planet Maps plugin uses - so the compass
 //   and the map agree.
 //
-//   It hides itself in space, at the poles (where "north" stops meaning anything), while
-//   the game's HUD is hidden or the game is paused, and when switched off in settings.
+//   It hides itself in space, at the poles (where "north" stops meaning anything), whenever
+//   a game screen is open over the HUD (control panel, inventory, Escape menu, toolbar,
+//   map... - anything that shows the mouse pointer), while the game's HUD is hidden, and
+//   when switched off in settings.
 //
 // HOW
 //   1. Every frame the game draws its GPS markers (only while the HUD is showing). Just
@@ -32,6 +34,8 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using Keen.Game2.Client.GameSystems.CameraSystems;
 using Keen.Game2.Client.GameSystems.GPS;
+using Keen.Game2.Client.UI.Library;
+using Keen.VRage.UI.EngineComponents;
 using Keen.VRage.Core.Game.Components;
 using Keen.VRage.Core.Game.Data;
 using Keen.VRage.Library.Mathematics;
@@ -61,7 +65,15 @@ internal static class Compass
         _feature = f;
         f.Postfix(typeof(GPSMarkerRenderSessionComponent), "DrawHUDMarkers", typeof(Compass), nameof(DrawPostfix));
         _camera = f.NeedField(typeof(GPSMarkerRenderSessionComponent), "_cameraComponent");
+        // Optional: without these the compass still works, it just can't tell a menu is open.
+        _uiEngine = Bind.Field(typeof(GPSMarkerRenderSessionComponent), "_uiEngineComponent", out _);
+        _cursorScreens = Bind.Field(typeof(SharedUIComponent), "_cursorVisibleScreenHandles", out _);
     }
+
+    private static FieldInfo? _uiEngine;         // GPSMarkerRenderSessionComponent._uiEngineComponent
+    private static FieldInfo? _cursorScreens;    // SharedUIComponent._cursorVisibleScreenHandles: screens showing the mouse pointer
+    private static volatile SharedUIComponent? _sharedUI;
+    private static object? _sharedUIFor;
 
     // ---------------------------------------------------------------- 1. the heading
 
@@ -71,8 +83,12 @@ internal static class Compass
             return;
         _feature.Run(() =>
         {
+            // The game's own HUD switch: when the HUD is hidden, so is the compass.
+            if (_uiEngine?.GetValue(__instance) is UIEngineComponent ui && !ui.ScreenManager.UIVisible)
+                return;
             if (_camera!.GetValue(__instance) is not CameraComponent camera || Sessions.Client is not { } session)
                 return;
+            if (!ReferenceEquals(session, _sharedUIFor)) { _sharedUI = session.TryGet<SharedUIComponent>(); _sharedUIFor = session; }   // once per world
             var tracker = session.TryGet<PlanetTrackerSessionComponent>();
             if (tracker == null)
                 return;
@@ -212,13 +228,33 @@ internal static class Compass
     }
 
     private static string _shownText = "";
+    private static PropertyInfo? _countProperty;
+
+    /// <summary>
+    /// Is a game screen open over the HUD? The game shows the mouse pointer exactly while one
+    /// is (control panel, inventory, Escape menu...), and keeps a list of those screens.
+    /// Read on the screen thread, where the game changes that list.
+    /// </summary>
+    private static bool MenuOpen()
+    {
+        if (_cursorScreens == null || _sharedUI is not { } shared)
+            return false;
+        try
+        {
+            if (_cursorScreens.GetValue(shared) is not { } set)
+                return false;
+            _countProperty ??= set.GetType().GetProperty("Count");
+            return _countProperty?.GetValue(set) is int n && n > 0;
+        }
+        catch { return false; }
+    }
 
     /// <summary>About 60 times a second on the screen thread: slide the strip, or hide it.</summary>
     private static void Update()
     {
         if (_root == null || _slide == null || _readout == null)
             return;
-        bool show = Settings.Compass && Environment.TickCount64 - Interlocked.Read(ref _readAt) < StaleMs;
+        bool show = Settings.Compass && Environment.TickCount64 - Interlocked.Read(ref _readAt) < StaleMs && !MenuOpen();
         if (_root.IsVisible != show)
             _root.IsVisible = show;
         if (!show)

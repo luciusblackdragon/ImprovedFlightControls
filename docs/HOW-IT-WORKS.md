@@ -97,8 +97,16 @@ The game works out every ship's thrust in one place, many times a second
    you're faster than the limit.
 
 Nothing is stored in the ship or your save; the limit stops the moment you switch it off, leave
-the cockpit or climb above the height. The thrust is worked out where the world runs, so it
-works in single player and when you host.
+the cockpit or climb above the height. The thrust is worked out where the world runs, so this
+part works in single player and when you host.
+
+**On a server**, the server works out your thrust and doesn't have the plugin. So safe landing
+also brakes the way you would: every tick in the cockpit (on your PC), the cockpit's
+"movement" value - which thrust keys you're pressing, sent to the server - is checked. While
+you're low and at or over the limit, any key pushing you the way you're already moving is let
+go, and over the limit it thrusts against your motion (gently just over, fully when 4 m/s or
+more over). The moment you're back under the limit, your own keys are put back exactly. If
+you press or release a key meanwhile, that's noticed and used.
 
 **Why not a toolbar slot?** The game saves each toolbar slot into your world as "this block
 setting on that block", and runs it on the server. A slot for a setting the game doesn't have
@@ -112,7 +120,9 @@ reads where the camera is pointing. In the planet's own frame (where the north p
 the same frame Planet Maps uses) it works out north and east along the ground below you, and
 the heading is the angle of your view between them. The strip of marks and letters is drawn
 once; about 60 times a second it is only slid sideways, which costs almost nothing. With no
-fresh reading for a quarter of a second (HUD hidden, menu, paused), it hides.
+fresh reading for a quarter of a second (HUD hidden, paused), it hides. It also hides while a
+game screen is open: the game keeps a list of the screens that show the mouse pointer
+(control panel, inventory, Escape menu...), and the compass hides while that list isn't empty.
 
 ## The keys
 
@@ -126,7 +136,8 @@ are saved in `settings.txt`.
 
 The game builds the buttons of the main menu and the Escape menu in one place
 (`GameMenu.UpdateButtons`). Right after it does, the plugin adds **Plugin settings** above the
-last button. Clicking it opens a panel drawn over the menu; it closes with **Close** or when the
+last button, with an always-available command (the game's menu style greys out a button without
+one). Clicking it opens a panel drawn over the menu; it closes with **Close** or when the
 menu goes away.
 
 The panel is shared: plugins by the same author each add a section to one list that .NET keeps

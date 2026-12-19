@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.3.1
+
+- **Plugin settings button works.** It was greyed out: the game's menu style shows a button
+  without a "command" as disabled. These settings are all on your PC, so it works the same in
+  single player and on any server.
+- **Safe landing works on dedicated servers.** There, the server works out your thrust, so
+  safe landing now also brakes from your PC: while you're low and too fast, it changes the
+  thrust input your cockpit sends - letting go of any key that would make you faster and
+  thrusting against your motion - and hands your keys straight back once you're under the
+  limit.
+- **The compass hides when a game screen is open** (control panel, inventory, Escape menu,
+  toolbar setup... anything that shows the mouse pointer) and when the HUD is hidden.
+
 ## 0.3.0
 
 - **Safe landing** (key **I**): while it's on, your ship can't go faster than 15 m/s under 100 m

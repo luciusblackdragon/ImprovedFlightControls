@@ -7,7 +7,9 @@ The log is `%APPDATA%\SpaceEngineers2\ImprovedFlightControls\ImprovedFlightContr
 |---|---|
 | `Feature "Ground altimeter (flight HUD)": ON (2 hooks)` | The ground altimeter is working. |
 | `Feature "Auto-level": ON (1 hooks)`, `"Auto-level (target-based gyro)"`, `"Auto-level (character)"` | Auto-level can work in normal steering, target-based gyro mode, and as a character. |
-| `Feature "Safe landing": ON (1 hooks)` | Safe landing can work. |
+| `Feature "Safe landing": ON (1 hooks)` | Safe landing can work in single player and when hosting. |
+| `Feature "Safe landing (servers)": ON (2 hooks)` | Safe landing can work on servers too. |
+| `Safe landing is braking through the cockpit's thrust input (first time this session).` | It braked from your PC (logged once). |
 | `Feature "Compass (top of screen)": ON (1 hooks)` | The compass can work. |
 | `Feature "Keys (auto-level, safe landing)": ON ...` | The keys work. |
 | `Feature "Plugin settings (menu button)": ON (1 hooks)` | The menu button can be added. |
@@ -64,8 +66,8 @@ screenshot and your log.
   has a `Feature "Safe landing": OFF` line saying why.
 - It needs the GROUND readout: it only works where that shows (near planets and moons, while
   piloting).
-- On someone else's server it can't change your thrust; it works in single player and when
-  you host.
+- On a server it needs the `Feature "Safe landing (servers)": ON` line, and thrusters that can
+  push against your motion.
 - A ship with weak thrusters brakes slowly, so it can take a while to get down to the limit.
 
 ## The compass isn't showing
