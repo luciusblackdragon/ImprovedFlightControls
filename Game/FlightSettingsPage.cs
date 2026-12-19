@@ -5,7 +5,7 @@
 //   The switches, sliders and keys for this plugin, shown on the PLUGINS tab of the game's
 //   Settings screen (main menu or Escape menu), in the game's own style:
 //     Auto-level     on/off, strength, key
-//     Safe landing   on/off, top speed, height above the ground, key
+//     Safe landing   on/off, top speed, height above the ground, look-ahead on/off, key
 //     Compass        on/off
 //   Every change is saved straight away (settings.txt) and works at once.
 //   Clicking a key button waits for the next key you press (Esc cancels).
@@ -46,6 +46,9 @@ internal static class FlightSettingsPage
         page.Children.Add(PluginSettingsTab.Slider("Safe landing height (m)",
             "Safe landing limits your speed below this height above the GROUND, as the plugin's ground altimeter shows it (not sea level).",
             20, 500, Settings.LandingHeight, 0, Settings.SetLandingHeight));
+        page.Children.Add(PluginSettingsTab.OnOff("Safe landing look-ahead",
+            "Also starts braking above the set height when you're coming down fast, early enough to be at the top speed by the time you reach it. Below the set height it always limits, whether this is on or off.",
+            Settings.LandingLookAhead, Settings.SetLandingLookAhead));
         page.Children.Add(KeyRow("Safe landing key", "Tap to switch safe landing on or off.", Keys.Landing));
 
         // ---- compass

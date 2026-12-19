@@ -12,7 +12,10 @@
 //   over the limit, or the thrusters wouldn't brake.
 //
 //   "Low" means below the set height above the GROUND, as the ground altimeter measures it
-//   (never sea level). It starts exactly there, not earlier.
+//   (never sea level). It starts exactly there - unless "look-ahead" is switched on: then,
+//   coming down fast, it also starts braking higher up, early enough to be at the top speed
+//   by the set height (assuming the ship can brake at about 6 m/s²). Below the set height it
+//   always limits either way.
 //
 //   Only the ship YOU are flying is affected (it must be where you are AND moving like you),
 //   and only while you're flying it. The limit is on your total speed - climbing and flying
@@ -67,6 +70,8 @@ internal static unsafe class SafeLanding
     /// speed, so only your ship - and anything docked to it - is affected.
     /// </summary>
     private const double SameShipMetres = 200;
+    /// <summary>The braking the optional look-ahead assumes (m/s²). Most ships can do better.</summary>
+    private const double AssumedBraking = 6;
 
     private static Feature _feature = null!;
 
@@ -79,6 +84,7 @@ internal static unsafe class SafeLanding
     // A copy of the settings, kept in plain fields so the thrust step never takes a lock.
     private static volatile bool _on;
     private static float _limit = 15, _height = 100;
+    private static bool _lookAhead;
 
     // The speed limit and "dampening on" handed to the game. They live in memory of their own
     // (allocated once, never moved or freed while the game runs), because the game reads them
@@ -88,7 +94,7 @@ internal static unsafe class SafeLanding
 
     // For the HUD: when it last held the ship back.
     private static long _limitingUntil;
-    private static bool _loggedFirst;
+    private static bool _loggedFirst, _loggedApplied;
 
     public static void Declare(Feature f)
     {
@@ -126,6 +132,7 @@ internal static unsafe class SafeLanding
     {
         _limit = (float)Settings.LandingSpeed;
         _height = (float)Settings.LandingHeight;
+        _lookAhead = Settings.LandingLookAhead;
         if (_limitData != null) _limitData->Speed = _limit;
         _on = Settings.SafeLanding;
         UpdateHud();
@@ -193,11 +200,18 @@ internal static unsafe class SafeLanding
             return;
         float limit = _limit;
         // Only below the set height above the GROUND (the ground altimeter's reading, not sea level).
-        if (r.Ground > _height)
+        if (r.Ground > StartHeight(v, r.Down, limit))
             return;
 
         if (!speedLimit.HasValue || speedLimit.Value.Speed > limit)
             speedLimit = _limitData;
+        if (!_loggedApplied)
+        {
+            // Where the ship's thrust is worked out on this PC (single player, hosting, or the
+            // game predicting your own ship), so the limit is handed over here.
+            _loggedApplied = true;
+            Log.Write($"Safe landing handed the game a {_limitData->Speed:0.#} m/s limit on this PC (first time this session; {r.Ground:0} m above the ground, speed {v.Length():0.#} m/s).");
+        }
         bool over = v.LengthSquared() > limit * limit;
         if (over && !dampeningData.HasValue)
             dampeningData = _dampening;                 // the game only brakes to a limit with dampening on
@@ -260,6 +274,19 @@ internal static unsafe class SafeLanding
     /// The movement value to send instead of yours, or null to leave yours alone. Values are
     /// thrust per direction in the ship's own frame, -1..1 (1 = full thrust that way).
     /// </summary>
+    /// <summary>
+    /// The height above the ground where limiting starts: the set height, or with look-ahead on
+    /// and coming down faster than the limit, higher - early enough to slow to the limit by the
+    /// set height, braking at about 6 m/s².
+    /// </summary>
+    private static float StartHeight(Vector3 velocity, Vector3 down, float limit)
+    {
+        if (!_lookAhead)
+            return _height;
+        float downSpeed = Vector3.Dot(velocity, down);
+        return downSpeed > limit ? _height + (float)((downSpeed * downSpeed - limit * limit) / (2 * AssumedBraking)) : _height;
+    }
+
     private static Vector3? Brake(WorldTransform ship, Vector3 player)
     {
         if (!_on || _reading is not { } r || r.Velocity is not { } v)
@@ -267,7 +294,7 @@ internal static unsafe class SafeLanding
         if (Environment.TickCount64 - r.Time > FreshMs)
             return null;
         float limit = _limit;
-        if (r.Ground > _height)
+        if (r.Ground > StartHeight(v, r.Down, limit))
             return null;                                   // above the set height off the ground
 
         float speed = v.Length();

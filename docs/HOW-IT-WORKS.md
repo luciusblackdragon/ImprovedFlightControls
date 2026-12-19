@@ -162,6 +162,7 @@ Settings → Plugins tab instead):
 | `safelanding_key=Keyboard::I` | I | Safe landing's key. |
 | `safelanding_speed=15` | 15 | Top speed near the ground, 5 to 50 m/s. |
 | `safelanding_height=100` | 100 | Height above the ground it applies below, 20 to 500 m. |
+| `safelanding_lookahead=off` | off | Coming down fast, also start braking above that height, early enough to be at the top speed by then. |
 | `compass=on` | on | The line compass. |
 
 ## When the game updates

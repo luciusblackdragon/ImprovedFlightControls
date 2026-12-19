@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.3
+
+- **Safe landing look-ahead** (Settings → Plugins, off to start with): coming down fast, safe
+  landing also starts braking above the set height, early enough to be at the top speed by
+  the time you reach it. Below the set height it always limits, whether this is on or off.
+- The log now says once per session when safe landing hands the game its speed limit on your
+  PC, to help track down problems.
+
 ## 0.3.2
 
 - **Safe landing starts at the height above the ground**, exactly as the plugin's ground

@@ -80,6 +80,9 @@ where the nose points) and the gyroscopes follow it.
 4. "100 m" is the height above the GROUND, as the plugin's own ground altimeter shows it
    (not the game's sea-level altimeter). Braking starts at that height, not before, so come
    down at a sensible speed: a ship that hits 100 m at 100 m/s may not slow to 15 m/s in time.
+   For that, switch on **Safe landing look-ahead** (Settings → Plugins, off to start with):
+   coming down fast, it then also starts braking higher up, early enough to be at 15 m/s by
+   100 m. Below 100 m it always limits, whether look-ahead is on or off.
 5. Tap **I** again to switch it off. It's remembered between games.
 
 It uses the game's own speed limit, so the thrusters brake smoothly; it never grabs the ship.
