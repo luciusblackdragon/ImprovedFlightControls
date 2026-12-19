@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.5
+
+- **The HUD no longer shifts sideways when safe landing starts limiting.** The plugin's boxes
+  under the altimeter took room in the game's HUD layout, so the longer
+  **SAFE LANDING - LIMITING** text widened it and pushed the game's readouts (and the battery
+  box) along. They now sit on a layer of their own that takes no room.
+
 ## 0.3.4
 
 - **The LIMITING box stays up the whole time safe landing is braking** on a server. It used to

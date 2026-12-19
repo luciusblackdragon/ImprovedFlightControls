@@ -215,9 +215,6 @@ internal static class GroundAltimeter
             Padding = new Thickness(8, 3), IsHitTestVisible = false, IsVisible = false,
         };
 
-        // Same cell and alignment as the altimeter, centred on it, then nudged above and below it
-        // with a "render offset". That offset only moves where they're drawn - it never changes the
-        // HUD's layout - so placing them can't push the game's own readouts around.
         // Auto-level status, just under the GROUND readout (green, so it can't be mistaken for it).
         var statusText = new TextBlock { FontSize = 12, FontWeight = FontWeight.Bold, Foreground = Green() };
         var status = new Border
@@ -237,30 +234,44 @@ internal static class GroundAltimeter
             Padding = new Thickness(8, 2), IsHitTestVisible = false, IsVisible = false,
         };
 
-        foreach (var c in new Control[] { seaLabel, box, status, landing })
+        // All four sit on a layer of their own in the altimeter's cell. That layer (a Canvas)
+        // asks the HUD for no room at all, so however wide a box gets (SAFE LANDING - LIMITING
+        // is much longer than SAFE LANDING ON), the game's own readouts never move.
+        var layer = new Canvas { ClipToBounds = false, IsHitTestVisible = false };
+        Grid.SetColumn(layer, Grid.GetColumn(altimeter));
+        Grid.SetRow(layer, Grid.GetRow(altimeter));
+        Grid.SetRowSpan(layer, Grid.GetRowSpan(altimeter));
+        Grid.SetColumnSpan(layer, Grid.GetColumnSpan(altimeter));
+        var items = new (Control Box, Func<double, double> Offset)[]
         {
-            Grid.SetColumn(c, Grid.GetColumn(altimeter));
-            Grid.SetRow(c, Grid.GetRow(altimeter));
-            Grid.SetRowSpan(c, Grid.GetRowSpan(altimeter));
-            c.HorizontalAlignment = altimeter.HorizontalAlignment;
-            c.VerticalAlignment = VerticalAlignment.Center;
-            c.Margin = new Thickness(altimeter.Margin.Left, 0, altimeter.Margin.Right, 0);
-            c.RenderTransform = new TranslateTransform();
-            grid.Children.Add(c);
-        }
+            (seaLabel, half => -(half + 10)),   // centre of each box, measured from the altimeter's centre
+            (box, half => half + 20),
+            (status, half => half + 50),
+            (landing, half => half + 78),
+        };
+        foreach (var (c, _) in items)
+            layer.Children.Add(c);
+        grid.Children.Add(layer);
 
-        // Keep both just outside the altimeter's top and bottom edges, whatever its height.
+        // Centre each box under the altimeter, just outside its top and bottom edges.
         void Place()
         {
-            double half = (altimeter.Bounds.Height > 0 ? altimeter.Bounds.Height : altimeter.Height) / 2;
+            var a = altimeter.Bounds;
+            double half = (a.Height > 0 ? a.Height : altimeter.Height) / 2;
             if (!double.IsFinite(half) || half <= 0) half = 100;
-            ((TranslateTransform)seaLabel.RenderTransform!).Y = -(half + 10);
-            ((TranslateTransform)box.RenderTransform!).Y = half + 20;
-            ((TranslateTransform)status.RenderTransform!).Y = half + 50;
-            ((TranslateTransform)landing.RenderTransform!).Y = half + 78;
+            double cx = a.X - layer.Bounds.X + a.Width / 2, cy = a.Y - layer.Bounds.Y + half;
+            foreach (var (c, offset) in items)
+            {
+                var size = c.Bounds.Size;
+                Canvas.SetLeft(c, Math.Round(cx - size.Width / 2));
+                Canvas.SetTop(c, Math.Round(cy + offset(half) - size.Height / 2));
+            }
         }
         Place();
         altimeter.PropertyChanged += (_, e) => { if (e.Property == Visual.BoundsProperty) _feature.Run(Place); };
+        layer.PropertyChanged += (_, e) => { if (e.Property == Visual.BoundsProperty) _feature.Run(Place); };
+        foreach (var (c, _) in items)
+            c.PropertyChanged += (_, e) => { if (e.Property == Visual.BoundsProperty) _feature.Run(Place); };
 
         LogLayoutOnce("Ground altimeter placed under the sea-level altimeter.");
         StartFeeding(altimeter, seaLabel, box, value, status, statusText, landing, landingText);
