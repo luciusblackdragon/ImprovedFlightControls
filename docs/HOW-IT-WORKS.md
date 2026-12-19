@@ -101,10 +101,16 @@ per second.
    cockpit's "movement" value: which thrust keys you're pressing, in the ship's own frame, the
    value the game uses for thrust and sends to the server. It reads the ship's velocity and
    works out how fast you're coming down.
-3. Close to the safe speed (within 1.5 m/s, or a quarter of the safe speed if that's more),
-   the keys pushing you downwards are faded out, to nothing at the safe speed. Over the safe
-   speed, it also adds upward thrust: gently just over, fully when 4 m/s or more over.
-   Sideways, forward/back and upward keys are never reduced.
+3. What's compared with the safe speed depends on how steeply you're coming down. Steeply
+   (more than about 30° below level), it's your whole speed, as on the speedometer, and the
+   direction it works against is the way you're moving; nearly level, it's only the downward
+   part; in between, a smooth blend. (A tilted ship holding "down" slides along its own
+   "down", so without this the speedometer would read well above the limit.)
+   Close to the safe speed (within 1.5 m/s, or a quarter of the safe speed if that's more),
+   the keys pushing you that way are faded out, to nothing at the safe speed. Over the safe
+   speed, it also thrusts the other way: gently just over, fully when 2 m/s or more over.
+   Keys pushing across that direction are never reduced. The velocity used is worked out
+   from how far the ship actually moved between altimeter readings.
 4. The moment it isn't needed, your own value is put back exactly. If you press or release a
    key meanwhile, that's noticed and used.
 

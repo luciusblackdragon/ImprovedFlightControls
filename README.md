@@ -83,9 +83,10 @@ where the nose points) and the gyroscopes follow it.
    landing. As you get close to the safe speed your down key is eased off, and at the safe
    speed it does nothing. If you're coming down faster than that (falling, or arriving fast
    from higher up), it thrusts upwards: gently just over, fully when well over. While it's
-   doing either, the box says **SAFE LANDING - MAX DESCENT 31 mph** (the safe speed where you
-   are).
-5. Only your downward speed is limited. Flying sideways or climbing near the ground isn't.
+   doing either, the box says **SAFE LANDING - MAX 31 mph** (the safe speed where you are).
+5. Coming down steeply, the limit is on your whole speed, the number on your speedometer (a
+   tilted ship slides down at an angle, and all of that counts). Flying nearly level or
+   climbing near the ground isn't limited.
 6. Tap **I** again to switch it off. It's remembered between games.
 
 **Units.** The plugin's speeds are kept in miles per hour and shown in whatever unit your

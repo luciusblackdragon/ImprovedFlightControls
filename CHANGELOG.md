@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.5.1
+
+- **Safe landing limits the speed your speedometer shows when you're coming down steeply.** A
+  tilted ship holding "down" slides down at an angle, and only the straight-down part was being
+  limited - so the speedometer read 20-25 mph at touchdown while the straight-down part was
+  about 7-12 mph. Now the whole speed counts, and braking pushes against the way you're
+  actually moving. Flying nearly level near the ground still isn't limited.
+- Braking responds more firmly when you're over the safe speed.
+- The ship's velocity now comes from how far it actually moved (the reading on your PC could
+  stick at about 12 mph near the ground on a server).
+- The HUD box now says **SAFE LANDING - MAX 31 mph**.
+
 ## 0.5.0
 
 - **Safe landing now brings you down to a gentle touchdown.** The safe descent speed keeps

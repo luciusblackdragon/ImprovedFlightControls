@@ -17,10 +17,12 @@
 //   2. If you're coming down FASTER than the safe speed (falling, or arriving fast from
 //      higher up), it also thrusts upwards - gently just over, fully when well over.
 //   3. As soon as you're back under it, your keys go through untouched.
-//   Only your DOWNWARD speed is limited: flying sideways or climbing near the ground isn't.
+//   Coming down steeply, it's your whole speed that's limited (the number on your
+//   speedometer) - a tilted ship slides down at an angle, and that all counts. Flying nearly
+//   level or climbing near the ground isn't limited.
 //
 //   "Height" is your height above the GROUND, from the plugin's ground altimeter (never sea
-//   level). The flight HUD shows "SAFE LANDING ON/OFF", and "SAFE LANDING - MAX DESCENT
+//   level). The flight HUD shows "SAFE LANDING ON/OFF", and "SAFE LANDING - MAX
 //   31 mph" (the safe speed for where you are, in your speedometer's unit) while it's easing
 //   off or braking. The setting is kept in miles per hour and shown in your speedometer's
 //   unit; the sums in this file are in metres per second.
@@ -155,7 +157,7 @@ internal static class SafeLanding
     {
         if (!_feature.On) { FlightStatus.Landing = null; return; }
         FlightStatus.Landing = !_on ? "SAFE LANDING OFF"
-            : Environment.TickCount64 < Interlocked.Read(ref _limitingUntil) ? $"SAFE LANDING - MAX DESCENT {FormatSpeed(_shownLimit)}"
+            : Environment.TickCount64 < Interlocked.Read(ref _limitingUntil) ? $"SAFE LANDING - MAX {FormatSpeed(_shownLimit)}"
             : "SAFE LANDING ON";
     }
 
@@ -236,7 +238,7 @@ internal static class SafeLanding
                 Restore();                                 // your keys, untouched
             return;
         }
-        // The HUD says MAX DESCENT for as long as it's holding you back.
+        // The HUD says MAX (speed) for as long as it's holding you back.
         Interlocked.Exchange(ref _limitingUntil, Environment.TickCount64 + 400);
         if (_written is { } prev && Near(prev, m))
             return;
@@ -256,7 +258,7 @@ internal static class SafeLanding
     private static void Diagnose(Reading r, Vector3? ship, float descent, Vector3 player)
     {
         long now = Environment.TickCount64;
-        if (now < _nextDiagnose || r.Ground > 400 || descent < 5)
+        if (now < _nextDiagnose || r.Ground > 400 || descent < 2)
             return;                                 // only while you're actually coming down
         _nextDiagnose = now + 1000;
         const float Mph = (float)Settings.MphPerMs;
@@ -298,41 +300,55 @@ internal static class SafeLanding
             return null;
         if (r.Down == default)
             return null;
-        // How fast you're coming down. Three readings of it - the ship's physics on your PC, the
-        // one the game's speedometer shows, and the altimeter's own position change - and the
-        // FASTEST is used, so one that lags behind can't let you come down too fast.
-        float descent = float.NaN;
-        foreach (var v in new[] { shipVelocity, r.HudVelocity, r.Velocity })
-            if (v is { } vel && float.IsFinite(vel.X))
-                descent = float.IsNaN(descent) ? Vector3.Dot(vel, r.Down) : Math.Max(descent, Vector3.Dot(vel, r.Down));
-        if (float.IsNaN(descent))
+        // Your velocity: worked out from how far the ship actually moved between the altimeter's
+        // last two readings (the truth, a tenth of a second old). If that isn't there yet, the
+        // ship's physics on your PC, or the one behind the game's speedometer. (On a server the
+        // ship's physics on your PC can lag or stick, so it isn't the first choice.)
+        if ((r.Velocity ?? r.HudVelocity ?? shipVelocity) is not { } v || !float.IsFinite(v.X))
             return null;
+        float total = v.Length();                       // what your speedometer shows
+        float descent = Vector3.Dot(v, r.Down);         // the straight-down part of it
         Diagnose(r, shipVelocity, descent, player);
+
+        // WHAT is limited. Coming down steeply (a tilted ship slides down along its own "down"),
+        // it's your whole speed - the number on the speedometer - and braking pushes against
+        // the way you're actually moving. Flying nearly level, only the downward part counts,
+        // so skimming the ground isn't slowed. In between, a smooth blend of the two.
+        float steep = total > 0.5f ? Math.Clamp((descent / total - 0.2f) / 0.3f, 0f, 1f) : 0f;
+        float speed = descent + steep * (total - descent);
+        Vector3 against = r.Down;
+        if (steep > 0)
+        {
+            against = r.Down + (v / total - r.Down) * steep;
+            float length = against.Length();
+            against = length > 0.001f ? against / length : r.Down;
+        }
 
         float limit = SafeDescent(r.Ground, _touchdown, _braking);
         float fade = Math.Max(FadeBand, limit * 0.25f);
-        if (descent < limit - fade)
+        if (speed < limit - fade)
             return null;                                     // comfortably slow: your keys as they are
         _shownLimit = limit;
 
-        // "Down" (towards the planet), in the ship's own frame.
-        Vector3 down = Keen.VRage.Core.WorldTransform.TransformDirectionInv(r.Down, ship);
+        // That direction (down, or the way you're moving), in the ship's own frame.
+        Vector3 down = Keen.VRage.Core.WorldTransform.TransformDirectionInv(against, ship);
         Vector3 m = player;
 
-        // 1. Ease off the keys that push you downwards: to nothing at the safe speed. The whole
-        //    key is eased, by how much of it points down - so with the ship tilted, your "down"
-        //    key doesn't carry on pushing you sideways (a purely sideways key isn't touched).
+        // 1. Ease off the keys that push you that way: to nothing at the safe speed. The whole
+        //    key is eased, by how much of it points that way (a key pushing across it isn't
+        //    touched).
         float pushingDown = Vector3.Dot(m, down), pressed = m.Length();
         if (pushingDown > 0 && pressed > 0.001f)
         {
-            float keep = Math.Clamp((limit - descent) / fade, 0f, 1f);
+            float keep = Math.Clamp((limit - speed) / fade, 0f, 1f);
             float share = Math.Clamp(pushingDown / pressed, 0f, 1f);
             m *= 1 - (1 - keep) * share;
         }
-        // 2. Too fast: thrust upwards - gently just over the safe speed, fully when well over.
-        float over = descent - limit;
+        // 2. Too fast: thrust the other way - gently just over the safe speed, fully when 2 m/s
+        //    (about 4 mph) or more over.
+        float over = speed - limit;
         if (over > 0)
-            m -= down * Math.Clamp(over / 4f, 0.2f, 1f);
+            m -= down * Math.Clamp(over / 2f, 0.25f, 1f);
 
         m = new Vector3(Math.Clamp(m.X, -1f, 1f), Math.Clamp(m.Y, -1f, 1f), Math.Clamp(m.Z, -1f, 1f));
         return m == player ? null : m;
