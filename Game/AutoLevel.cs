@@ -118,6 +118,7 @@ internal static class AutoLevel
         _charRecoil = f.NeedField(typeof(CharacterMovementControlComponent), "_recoilApplied");
     }
 
+
     public static void Toggle()
     {
         _on = !_on;

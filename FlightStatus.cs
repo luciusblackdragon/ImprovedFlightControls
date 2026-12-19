@@ -3,7 +3,8 @@
 // -------------------------------------------------------------------------------------
 // IN PLAIN ENGLISH
 //   Auto-level tells the HUD what to show here ("AUTO-LEVEL ON", or a short message after
-//   pressing its key). The HUD part (Game\GroundAltimeter.cs) reads it ten times a second.
+//   pressing a key); safe landing has its own line ("SAFE LANDING ON/OFF"). The HUD part
+//   (Game\GroundAltimeter.cs) reads them ten times a second.
 // =====================================================================================
 namespace ImprovedFlightControls;
 
@@ -15,6 +16,10 @@ internal static class FlightStatus
 
     /// <summary>Shown for as long as it's set (null = nothing).</summary>
     public static string? Steady { get => _steady; set => _steady = value; }
+
+    private static volatile string? _landing;
+    /// <summary>Safe landing's own line ("SAFE LANDING ON/OFF"), shown in its own box. Null = hidden.</summary>
+    public static string? Landing { get => _landing; set => _landing = value; }
 
     /// <summary>Shows a message for a couple of seconds, over the steady one.</summary>
     public static void Flash(string message, int milliseconds = 2500)

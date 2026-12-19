@@ -6,10 +6,14 @@
 |---|---|
 | `ImprovedFlightControlsPlugin.cs` | The front door. Waits for the game to start, opens the log and switches the features on. |
 | `Game/Hooks.cs` | The list of features. Each is switched on separately, only if the game still has everything it needs. |
-| `Game/GroundAltimeter.cs` | The GROUND readout and SEA LEVEL label on the flight HUD, and the green auto-level status under them. |
+| `Game/GroundAltimeter.cs` | The GROUND readout and SEA LEVEL label on the flight HUD, and the auto-level and safe landing status boxes under them. Also hands the ground height to safe landing. |
 | `Game/AutoLevel.cs` | Keeps the ship (or your jetpacking character) wings-level. |
-| `Game/LevelKey.cs` | The auto-level key: tap to switch, hold to change it. |
-| `FlightStatus.cs` | The status message the HUD shows (AUTO-LEVEL ON, key changed, ...). |
+| `Game/SafeLanding.cs` | The top speed near the ground. |
+| `Game/Compass.cs` | The line compass at the top of the screen. |
+| `Game/Keys.cs` | The two keys (auto-level, safe landing): tap to switch, hold to change. |
+| `Game/PluginSettingsMenu.cs` | The **Plugin settings** button in the main and Escape menus, and its panel. |
+| `Game/FlightSettingsPage.cs` | This plugin's section of that panel. |
+| `FlightStatus.cs` | The status lines the HUD shows (AUTO-LEVEL ON, SAFE LANDING ON, key changed, ...). |
 | `Settings.cs` | Reads and writes `settings.txt`. |
 | `SE2Core/` | A small shared safety library: the log, and checking that the game still has what a feature needs. |
 
@@ -74,12 +78,75 @@ roll key press when you're about 19° off level (× strength), less and less as 
 nothing when level. Your other keys are passed on unchanged. As soon as you roll yourself, land,
 or switch auto-level off, the game gets exactly your own keys back.
 
-## The key
+## Safe landing
 
-The key is read from the game's raw input, the same way the game reads keys. A tap (pressed and
-released within 3 seconds) switches auto-level on or off. Held for 3 seconds, the next key
-pressed becomes the new key (keys already held are ignored, and Esc cancels). The key is saved in
-`settings.txt`.
+The game already has a per-ship speed limit (the cockpit's "speed limit" option) that its
+thruster code obeys: above the limit the thrusters brake, and they won't push the ship faster.
+The game works out every ship's thrust in one place, many times a second
+(`ThrustComponent.ComputeThrust`).
+
+1. Ten times a second, the ground altimeter's height reading for the ship you're flying is
+   handed to safe landing, with the ship's position and which way is down.
+2. Just before the game works out a ship's thrust, safe landing checks: is safe landing on, is
+   the reading less than half a second old, and is this ship where the reading was taken and
+   moving at the same speed (your ship, or something docked to it)? Then: is it under 100 m, or falling fast enough that it needs to start braking now
+   to be at 15 m/s by 100 m (assuming it can brake at 6 m/s²)?
+3. If so, it gives the game a 15 m/s speed limit for that one calculation. It never raises a
+   limit the ship already has. The game only brakes to a limit when inertia dampening is on,
+   so if your dampeners are off it switches dampening on for that calculation only while
+   you're faster than the limit.
+
+Nothing is stored in the ship or your save; the limit stops the moment you switch it off, leave
+the cockpit or climb above the height. The thrust is worked out where the world runs, so it
+works in single player and when you host.
+
+**Why not a toolbar slot?** The game saves each toolbar slot into your world as "this block
+setting on that block", and runs it on the server. A slot for a setting the game doesn't have
+could stop the world loading for anyone without the plugin, so safe landing uses a key and
+the settings panel instead.
+
+## The compass
+
+Every frame while the HUD is showing, just after the game draws its GPS markers, the compass
+reads where the camera is pointing. In the planet's own frame (where the north pole is "up",
+the same frame Planet Maps uses) it works out north and east along the ground below you, and
+the heading is the angle of your view between them. The strip of marks and letters is drawn
+once; about 60 times a second it is only slid sideways, which costs almost nothing. With no
+fresh reading for a quarter of a second (HUD hidden, menu, paused), it hides.
+
+## The keys
+
+The keys are read from the game's raw input, the same way the game reads keys. A tap (pressed
+and released within 3 seconds) switches its feature on or off. Held for 3 seconds, or after
+**Change key** in the settings panel, the next key pressed becomes the new key (keys already
+held are ignored, Esc cancels, and a key already used by the other feature is refused). Keys
+are saved in `settings.txt`.
+
+## Plugin settings
+
+The game builds the buttons of the main menu and the Escape menu in one place
+(`GameMenu.UpdateButtons`). Right after it does, the plugin adds **Plugin settings** above the
+last button. Clicking it opens a panel drawn over the menu; it closes with **Close** or when the
+menu goes away.
+
+The panel is shared: plugins by the same author each add a section to one list that .NET keeps
+in memory while the game runs (it's never written anywhere). Whichever plugin gets there first
+adds the button; the others only add their section, so there is only ever one button.
+
+## Settings
+
+`%APPDATA%\SpaceEngineers2\ImprovedFlightControls\settings.txt` (all of it can be changed in the
+Plugin settings panel instead):
+
+| Line | Default | Meaning |
+|---|---|---|
+| `autolevel_key=Keyboard::O` | O | Auto-level's key (the game's key names). |
+| `autolevel_strength=1.0` | 1.0 | How firmly it levels, 0.2 (gentle) to 2 (firm). |
+| `safelanding=off` | off | Safe landing on or off. |
+| `safelanding_key=Keyboard::I` | I | Safe landing's key. |
+| `safelanding_speed=15` | 15 | Top speed near the ground, 5 to 50 m/s. |
+| `safelanding_height=100` | 100 | Height above the ground it applies below, 20 to 500 m. |
+| `compass=on` | on | The line compass. |
 
 ## When the game updates
 

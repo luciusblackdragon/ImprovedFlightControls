@@ -1,0 +1,191 @@
+// =====================================================================================
+// Game\SafeLanding.cs - "safe landing": a top speed near the ground
+// -------------------------------------------------------------------------------------
+// IN PLAIN ENGLISH
+//   When safe landing is switched on (I, or the settings page), the ship you're flying can't
+//   go faster than 15 m/s while it's less than 100 m above the ground (both changeable).
+//
+//   It doesn't grab the ship. The game already has a "speed limit" that its thrusters obey:
+//   above the limit they brake, and they won't push you faster. Safe landing simply gives
+//   the game that limit while you're low, so the ship's own thrusters do the braking,
+//   smoothly. If your inertia dampeners are off, it switches dampening on only while you're
+//   over the limit, or the thrusters wouldn't brake.
+//
+//   It also thinks ahead: coming down fast, it starts braking above 100 m - early enough to
+//   be at 15 m/s by the time you reach 100 m (assuming the ship can brake at about 6 m/s²).
+//
+//   Only the ship YOU are flying is affected (it must be where you are AND moving like you),
+//   and only while you're flying it. The limit is on your total speed - climbing and flying
+//   sideways too - and it also applies with the cockpit's speed boost on. The flight
+//   HUD shows "SAFE LANDING ON/OFF", and "SAFE LANDING - LIMITING TO 15 m/s" while it's
+//   holding you back.
+//
+// HOW
+//   1. The ground altimeter (Game\GroundAltimeter.cs) measures your height above the ground
+//      ten times a second and hands it here, with where the ship is and which way is down.
+//   2. The game works out every ship's thrust in one place (ThrustComponent.ComputeThrust),
+//      many times a second. Just before it does, this checks: is this the ship you're flying
+//      (it's where the altimeter last measured), is the height fresh, and are you low enough?
+//      If so it hands the game a speed limit for this one calculation. Nothing is stored in
+//      the ship or in your save.
+//
+// THREADS
+//   Step 1 runs where the game updates its HUD figures; step 2 runs on the game's worker
+//   threads, so it only reads one small snapshot and a few numbers - no locks, no searching.
+//
+// SINGLE PLAYER / HOSTING
+//   The ship's thrust is worked out on the machine running the world. Safe landing works in
+//   single player and when you host. On someone else's server it can't change your thrust.
+// =====================================================================================
+using System.Runtime.InteropServices;
+using Keen.Game2.Simulation.WorldObjects.Movement;
+using Keen.Game2.Simulation.WorldObjects.Shared.Movement;
+using Keen.VRage.Core;
+using Keen.VRage.DCS.Accessors;
+using Keen.VRage.Library.Mathematics;
+using Keen.VRage.Physics.Data;
+using SE2Core;
+
+namespace ImprovedFlightControls.Game;
+
+internal static unsafe class SafeLanding
+{
+    /// <summary>The height reading is used only while this fresh (ms).</summary>
+    private const long FreshMs = 500;
+    /// <summary>
+    /// How close (m) a ship's centre must be to where the altimeter measured to count as "your"
+    /// ship (a big ship's centre can be far from its cockpit). It must also be moving at your
+    /// speed, so only your ship - and anything docked to it - is affected.
+    /// </summary>
+    private const double SameShipMetres = 200;
+    /// <summary>The braking the look-ahead assumes (m/s²). Most ships can do better.</summary>
+    private const double AssumedBraking = 6;
+
+    private static Feature _feature = null!;
+
+    /// <summary>One height reading from the altimeter: never changed once made, so threads can share it.</summary>
+    private sealed record Reading(Vector3D Position, Vector3 Down, float Ground, long Time, Vector3? Velocity);
+    private static volatile Reading? _reading;
+    /// <summary>A ship whose speed differs from yours by more than this (m/s) isn't yours.</summary>
+    private const float SameShipSpeed = 8;
+
+    // A copy of the settings, kept in plain fields so the thrust step never takes a lock.
+    private static volatile bool _on;
+    private static float _limit = 15, _height = 100;
+
+    // The speed limit and "dampening on" handed to the game. They live in memory of their own
+    // (allocated once, never moved or freed while the game runs), because the game reads them
+    // by address. The game only reads them; only this file writes them.
+    private static SoftSpeedLimitData* _limitData;
+    private static DampeningData* _dampening;
+
+    // For the HUD: when it last held the ship back.
+    private static long _limitingUntil;
+    private static bool _loggedFirst;
+
+    public static void Declare(Feature f)
+    {
+        _feature = f;
+        f.Prefix(typeof(ThrustComponent), "ComputeThrust", typeof(SafeLanding), nameof(ThrustPrefix));
+    }
+
+    /// <summary>Called once at start-up, after the features are installed.</summary>
+    public static void Init()
+    {
+        if (_limitData == null)
+        {
+            _limitData = (SoftSpeedLimitData*)NativeMemory.AllocZeroed((nuint)sizeof(SoftSpeedLimitData));
+            _dampening = (DampeningData*)NativeMemory.AllocZeroed((nuint)Math.Max(1, sizeof(DampeningData)));
+        }
+        Settings.Changed += ReadSettings;
+        ReadSettings();
+    }
+
+    private static void ReadSettings()
+    {
+        _limit = (float)Settings.LandingSpeed;
+        _height = (float)Settings.LandingHeight;
+        if (_limitData != null) _limitData->Speed = _limit;
+        _on = Settings.SafeLanding;
+        UpdateHud();
+    }
+
+    public static bool On => _on;
+
+    /// <summary>Tap of the safe landing key (game thread).</summary>
+    public static void Toggle()
+    {
+        if (!_feature.On)
+        {
+            FlightStatus.Flash("SAFE LANDING UNAVAILABLE (see log)");
+            return;
+        }
+        Settings.SetSafeLanding(!Settings.SafeLanding);     // ReadSettings runs from Changed
+        FlightStatus.Flash(_on ? "SAFE LANDING ON" : "SAFE LANDING OFF", 1500);
+        Log.Write(_on ? "Safe landing switched on." : "Safe landing switched off.");
+    }
+
+    /// <summary>The ground altimeter's latest reading for the ship you're flying.</summary>
+    public static void Report(Vector3D position, Vector3 down, float ground)
+    {
+        if (!float.IsFinite(ground)) { _reading = null; return; }
+        long now = Environment.TickCount64;
+        // Your ship's velocity, from where it was at the last reading (if that was recent).
+        Vector3? velocity = null;
+        if (_reading is { } prev && now - prev.Time is > 40 and < 500)
+        {
+            var moved = position - prev.Position;
+            velocity = (Vector3)(moved * (1000.0 / (now - prev.Time)));
+        }
+        _reading = new Reading(position, down, ground, now, velocity);
+    }
+
+    /// <summary>Ten times a second, from the HUD: the line it should show.</summary>
+    public static void UpdateHud()
+    {
+        if (!_feature.On) { FlightStatus.Landing = null; return; }
+        FlightStatus.Landing = !_on ? "SAFE LANDING OFF"
+            : Environment.TickCount64 < Interlocked.Read(ref _limitingUntil) ? $"SAFE LANDING - LIMITING TO {_limit:0} m/s"
+            : "SAFE LANDING ON";
+    }
+
+    /// <summary>
+    /// Runs just before the game works out one ship's thrust. Only ever ADDS a speed limit
+    /// (never raises one the ship already has) for this one calculation.
+    /// </summary>
+    private static void ThrustPrefix(in WorldTransform worldTransform, in RigidBodyData rigidBodyData,
+        ref Optional<SoftSpeedLimitData> speedLimit, ref Optional<DampeningData> dampeningData)
+    {
+        if (!_on || _limitData == null || _reading is not { } r)
+            return;
+        long now = Environment.TickCount64;
+        if (now - r.Time > FreshMs)
+            return;
+        // Is this the ship you're flying? (It's where the altimeter just measured.)
+        var d = worldTransform.Position - r.Position;
+        if (d.X * d.X + d.Y * d.Y + d.Z * d.Z > SameShipMetres * SameShipMetres)
+            return;
+
+        Vector3 v = rigidBodyData.LinearVelocity;
+        // ...and moving like your ship? (So another ship flying or parked near you isn't slowed.)
+        if (r.Velocity is not { } yours || (v - yours).LengthSquared() > SameShipSpeed * SameShipSpeed)
+            return;
+        float limit = _limit;
+        // Look ahead: falling fast, start braking early enough to be at the limit by the height.
+        float downSpeed = Vector3.Dot(v, r.Down);
+        float lookAhead = downSpeed > limit ? (float)((downSpeed * downSpeed - limit * limit) / (2 * AssumedBraking)) : 0;
+        if (r.Ground > _height + lookAhead)
+            return;
+
+        if (!speedLimit.HasValue || speedLimit.Value.Speed > limit)
+            speedLimit = _limitData;
+        bool over = v.LengthSquared() > limit * limit;
+        if (over && !dampeningData.HasValue)
+            dampeningData = _dampening;                 // the game only brakes to a limit with dampening on
+        if (over)
+        {
+            Interlocked.Exchange(ref _limitingUntil, now + 400);
+            if (!_loggedFirst) { _loggedFirst = true; Log.Write("Safe landing is limiting speed (first time this session)."); }
+        }
+    }
+}

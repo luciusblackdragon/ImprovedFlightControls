@@ -52,6 +52,8 @@ public class ImprovedFlightControlsPlugin : IPlugin, IDisposable
                     // only the features that are complete. Logs one ON/OFF line per feature.
                     try { Feature.InstallAll(new HarmonyLib.Harmony("se2.ImprovedFlightControls".ToLowerInvariant())); }
                     catch (Exception ex) { Log.Write($"Install failed: {ex}"); }
+                    try { global::ImprovedFlightControls.Game.Hooks.Init(); }
+                    catch (Exception ex) { Log.Write($"Start-up failed: {ex.Message}"); }
                 }
 
                 // Game state is only safe to touch on the engine thread: queue a 1 Hz tick there.
@@ -98,7 +100,7 @@ public class ImprovedFlightControlsPlugin : IPlugin, IDisposable
     {
         _disposed = true;
         _timer.Dispose();
-        if (_installed) global::ImprovedFlightControls.Game.LevelKey.Unhook();
+        if (_installed) global::ImprovedFlightControls.Game.Keys.Unhook();
         Log.Close();
     }
 }

@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.3.0
+
+- **Safe landing** (key **I**): while it's on, your ship can't go faster than 15 m/s under 100 m
+  above the ground (both can be changed). It hands the game its own speed limit, so your
+  thrusters brake smoothly, and starts braking early when you're coming down fast. A blue
+  **SAFE LANDING ON** / grey **SAFE LANDING OFF** box on the flight HUD shows which, in its own
+  spot so it doesn't overlap anything. (A toolbar slot isn't possible: the game saves toolbar
+  slots into your world, and a made-up one could stop the world loading without the plugin.)
+- **Line compass** across the top of the screen near planets: which way you're looking, with
+  the exact heading. Same north as Planet Maps.
+- **Plugin settings** button in the main menu and the Escape menu: every setting of this
+  plugin, including **Change key** buttons for both keys. Other plugins by the same author can
+  add their own sections to the same panel later.
+
 ## 0.2.0
 
 - **Auto-level now levels roll only** (keeps the wings level). Pitch - where the nose points

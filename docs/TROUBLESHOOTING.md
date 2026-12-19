@@ -7,16 +7,23 @@ The log is `%APPDATA%\SpaceEngineers2\ImprovedFlightControls\ImprovedFlightContr
 |---|---|
 | `Feature "Ground altimeter (flight HUD)": ON (2 hooks)` | The ground altimeter is working. |
 | `Feature "Auto-level": ON (1 hooks)`, `"Auto-level (target-based gyro)"`, `"Auto-level (character)"` | Auto-level can work in normal steering, target-based gyro mode, and as a character. |
-| `Feature "Auto-level key": ON ...` | The key works. |
+| `Feature "Safe landing": ON (1 hooks)` | Safe landing can work. |
+| `Feature "Compass (top of screen)": ON (1 hooks)` | The compass can work. |
+| `Feature "Keys (auto-level, safe landing)": ON ...` | The keys work. |
+| `Feature "Plugin settings (menu button)": ON (1 hooks)` | The menu button can be added. |
+| `Plugin settings button added to the menu.` | The button is in the menu. |
+| `Keys ready (auto-level O, safe landing I).` | The keys are listening. |
+| `Safe landing switched on.` / `off.` | Its key was tapped. |
+| `Safe landing is limiting speed (first time this session).` | It held the ship back (logged once). |
+| `Compass reading the heading (near a planet).` / `Compass placed at the top of the screen.` | The compass is working. |
 | `Feature "...": OFF - ...` | A game update changed something that feature needs. The rest still works. |
 | `Ground altimeter placed under the sea-level altimeter.` | The GROUND readout was added. |
-| `Auto-level key ready (O).` | The key is listening. |
 | `Auto-level is on but not turning the ship: ...` | It's on, and the rest says why it isn't steering (see below). |
 | `Auto-level switched on.` / `off.` | The key was tapped. |
 | `Cockpit steering seen (normal steering)` / `(target-based gyro mode)` | Which steering mode the cockpit uses (each logged once). |
 | `Character movement seen (...)` | Your character was seen, so jetpack levelling can work (logged once). |
 | `Auto-level is levelling (first time this session).` | It has started levelling (logged once). |
-| `Auto-level key changed to ...` | A new key was chosen. |
+| `AUTO-LEVEL key changed to ...` / `SAFE LANDING key changed to ...` | A new key was chosen. |
 
 ## Auto-level does nothing
 
@@ -50,3 +57,24 @@ The HUD shows **AUTO-LEVEL ON - (reason)** and the log has the same reason:
 
 Its position is worked out from the game's own flight HUD layout. Please report it with a
 screenshot and your log.
+
+## Safe landing doesn't slow me down
+
+- Check the HUD box says **SAFE LANDING ON**. If it says **SAFE LANDING UNAVAILABLE**, the log
+  has a `Feature "Safe landing": OFF` line saying why.
+- It needs the GROUND readout: it only works where that shows (near planets and moons, while
+  piloting).
+- On someone else's server it can't change your thrust; it works in single player and when
+  you host.
+- A ship with weak thrusters brakes slowly, so it can take a while to get down to the limit.
+
+## The compass isn't showing
+
+- It shows only near planets and moons, not at the very poles, and not while the HUD is
+  hidden. Check it's switched on in **Plugin settings**.
+
+## There's no Plugin settings button
+
+- Look for `Plugin settings button added to the menu.` in the log, or a
+  `Feature "Plugin settings (menu button)": OFF` line saying why. The keys and settings.txt still
+  work without it.

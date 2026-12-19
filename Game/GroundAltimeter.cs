@@ -8,7 +8,11 @@
 //   showing your height above the actual terrain beneath you, and labels the game's own one
 //   "SEA LEVEL" so the two can't be mixed up.
 //
-//   Both only appear near a planet or moon, and hide themselves in space.
+//   Both only appear near a planet or moon, and hide themselves in space. Under them are
+//   the auto-level status and the safe landing status (SAFE LANDING ON/OFF), each in its own
+//   fixed spot so nothing overlaps.
+//
+//   The ground height is also handed to safe landing (Game\SafeLanding.cs).
 //
 // HOW
 //   1. Every time the game updates the flight HUD's figures, this works out the distance from
@@ -93,6 +97,7 @@ internal static class GroundAltimeter
         // means "no reading this time", not a reason to switch the feature off.
         try { _ground = Measure(__instance); }
         catch { _ground = float.NaN; }
+        if (float.IsNaN(_ground)) SafeLanding.Report(default, default, float.NaN);
     });
 
     /// <summary>Height above the terrain under the ship, or NaN if there's no planet nearby.</summary>
@@ -120,7 +125,7 @@ internal static class GroundAltimeter
             Keen.VRage.Library.Mathematics.Vector3D toCentre = planet.Transform.Position - pos;
             double len = toCentre.Length();
             if (len > 1 && RayDown(pos, (Vector3)(toCentre / len)) is float hit)
-                return hit;
+                return Reported(pos, planet, hit);
         }
         if (!haveSurface)
             return float.NaN;
@@ -128,7 +133,16 @@ internal static class GroundAltimeter
         // Below the surface (e.g. in a cave or tunnel) counts as 0.
         if (local.LengthSquared() < surface.LengthSquared())
             height = 0;
-        return float.IsFinite(height) ? height : float.NaN;
+        return float.IsFinite(height) ? Reported(pos, planet, height) : float.NaN;
+    }
+
+    /// <summary>Hands the reading to safe landing too (with which way is down), then returns it.</summary>
+    private static float Reported(Keen.VRage.Library.Mathematics.Vector3D pos, PlanetTrackerSessionComponent.Planet planet, float height)
+    {
+        Keen.VRage.Library.Mathematics.Vector3D toCentre = planet.Transform.Position - pos;
+        double len = toCentre.Length();
+        SafeLanding.Report(pos, len > 1 ? (Vector3)(toCentre / len) : default, height);
+        return height;
     }
 
     /// <summary>
@@ -213,7 +227,17 @@ internal static class GroundAltimeter
             Padding = new Thickness(8, 2), IsHitTestVisible = false, IsVisible = false,
         };
 
-        foreach (var c in new Control[] { seaLabel, box, status })
+        // Safe landing, in a box of its own just under that (blue, so it stands apart). Each line
+        // has its own fixed spot, so none of them can overlap another or the game's readouts.
+        var landingText = new TextBlock { FontSize = 12, FontWeight = FontWeight.Bold };
+        var landing = new Border
+        {
+            Child = landingText, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(3),
+            Background = new SolidColorBrush(Color.FromArgb(0x55, 0x00, 0x00, 0x00)),
+            Padding = new Thickness(8, 2), IsHitTestVisible = false, IsVisible = false,
+        };
+
+        foreach (var c in new Control[] { seaLabel, box, status, landing })
         {
             Grid.SetColumn(c, Grid.GetColumn(altimeter));
             Grid.SetRow(c, Grid.GetRow(altimeter));
@@ -233,12 +257,13 @@ internal static class GroundAltimeter
             ((TranslateTransform)seaLabel.RenderTransform!).Y = -(half + 10);
             ((TranslateTransform)box.RenderTransform!).Y = half + 20;
             ((TranslateTransform)status.RenderTransform!).Y = half + 50;
+            ((TranslateTransform)landing.RenderTransform!).Y = half + 78;
         }
         Place();
         altimeter.PropertyChanged += (_, e) => { if (e.Property == Visual.BoundsProperty) _feature.Run(Place); };
 
         LogLayoutOnce("Ground altimeter placed under the sea-level altimeter.");
-        StartFeeding(altimeter, seaLabel, box, value, status, statusText);
+        StartFeeding(altimeter, seaLabel, box, value, status, statusText, landing, landingText);
     }
 
     private static void LogLayoutOnce(string message)
@@ -252,10 +277,16 @@ internal static class GroundAltimeter
     // 3. Feeding it the latest height
     // ---------------------------------------------------------------------------------
 
+    private static IBrush Blue() => new SolidColorBrush(Color.FromArgb(0xFF, 0x5A, 0xC8, 0xFF));
+    private static IBrush Grey() => new SolidColorBrush(Color.FromArgb(0xC0, 0xA0, 0xA8, 0xB0));
+
     private static IBrush Green() => new SolidColorBrush(Color.FromArgb(0xFF, 0x5C, 0xE0, 0x8A));
 
-    private static void StartFeeding(TemplatedControl original, Control seaLabel, Control box, TextBlock value, Control status, TextBlock statusText)
+    private static void StartFeeding(TemplatedControl original, Control seaLabel, Control box, TextBlock value, Control status, TextBlock statusText,
+        Border landing, TextBlock landingText)
     {
+        IBrush on = Blue(), off = Grey();
+        string? shownLanding = null;
         var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(100) };
         timer.Tick += (_, _) => _feature.Run(() =>
         {
@@ -271,6 +302,19 @@ internal static class GroundAltimeter
             status.IsVisible = message != null && original.IsEffectivelyVisible;
             if (message != null)
                 statusText.Text = message;
+
+            // Safe landing: always shown while flying (on or off), so you know which it is.
+            SafeLanding.UpdateHud();
+            string? landingLine = FlightStatus.Landing;
+            landing.IsVisible = landingLine != null && original.IsEffectivelyVisible;
+            if (landingLine != null && landingLine != shownLanding)
+            {
+                shownLanding = landingLine;
+                var brush = landingLine.EndsWith("OFF", StringComparison.Ordinal) ? off : on;
+                landingText.Text = landingLine;
+                landingText.Foreground = brush;
+                landing.BorderBrush = brush;
+            }
         });
         // Only tick while it's on screen; the HUD is rebuilt from time to time.
         box.AttachedToVisualTree += (_, _) => timer.Start();

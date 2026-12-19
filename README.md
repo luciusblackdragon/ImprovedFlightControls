@@ -5,9 +5,14 @@ A Space Engineers 2 client plugin for the SE2 Plugin Loader. Flight aids for pil
 - **Ground altimeter.** The game's own altimeter shows your height above sea level. This adds
   an amber **▼ GROUND** readout just under it: your height above the actual ground beneath you.
   The game's altimeter gets a small **SEA LEVEL** label so the two can't be mixed up.
-- **Auto-level.** Tap a key and, while you pilot a ship in gravity, the ship is gently kept level
-  with the horizon: no nose-up or nose-down tilt and no roll. Turning left and right is still
-  yours, and your own pitch and roll always win.
+- **Auto-level.** Tap a key and, in gravity, your ship (or you, on a jetpack) is kept
+  wings-level: roll is taken out, pitch and turning are yours.
+- **Safe landing.** Tap a key and your ship can't go faster than 15 m/s while it's under 100 m
+  above the ground. Your own thrusters do the braking. The HUD always shows whether it's on.
+- **Compass.** Near a planet or moon, a line compass across the top of the screen shows which
+  way you're looking (N, NE, E ... and the exact heading).
+- **Plugin settings.** A **Plugin settings** button in the main menu and the Escape menu, with
+  every setting and key of this plugin.
 
 (This plugin was planned as "Collision Assist". The collision warnings are still planned; see
 [the plan](docs/COLLISION-ASSIST-PLAN.md).)
@@ -65,17 +70,48 @@ It works with both of the game's steering modes: normal steering and the cockpit
 "target-based gyro" mode. In target-based mode it rolls the aiming target back to level (keeping
 where the nose points) and the gyroscopes follow it.
 
+### Safe landing
+
+1. Fly a ship near a planet or moon.
+2. Tap **I**. The flight HUD shows a blue **SAFE LANDING ON** box (grey **SAFE LANDING OFF**
+   when it's off), in its own spot under the other readouts.
+3. While you're less than 100 m above the ground, the ship won't go faster than 15 m/s. When
+   it's holding you back, the box says **SAFE LANDING - LIMITING TO 15 m/s**.
+4. Coming down fast, it starts braking above 100 m, early enough to be at 15 m/s by 100 m (if
+   the ship can brake reasonably well).
+5. Tap **I** again to switch it off. It's remembered between games.
+
+It uses the game's own speed limit, so the thrusters brake smoothly; it never grabs the ship.
+The limit is on your total speed (climbing and sideways too), and it also applies with the
+cockpit's speed boost on. Only your ship is affected, plus anything docked to it.
+If your inertia dampeners are off, it uses them only while you're too fast. The speed and the
+height can be changed in **Plugin settings**.
+
+### Compass
+
+Near a planet or moon, a strip across the top centre of the screen shows the direction you're
+**looking**, with N, NE, E... and the exact heading (000-359°) under the centre mark. North is
+the planet's north pole, the same north as the Planet Maps plugin. It hides in space, at the
+very poles, and while the HUD is hidden. Switch it off in **Plugin settings**.
+
+### Plugin settings
+
+In the main menu, or the menu you get with Escape in game, click **Plugin settings**. The
+panel has every setting of this plugin: auto-level on/off and strength, safe landing on/off,
+top speed and height, the compass, and **Change key** buttons for both keys. Changes are saved
+straight away. Close it with **Close**.
+
 ## Keys
 
 | Key | What it does | Change it |
 |---|---|---|
-| **O** (tap) | Auto-level on/off | Hold the key for **3 seconds**: the HUD says "PRESS NEW AUTO-LEVEL KEY". Press the new key (Esc cancels). Saved straight away. |
+| **O** (tap) | Auto-level on/off | **Plugin settings** → Change key, or hold the key for **3 seconds** and press the new key (Esc cancels). |
+| **I** (tap) | Safe landing on/off | The same. |
 
-O isn't used by the game's own controls and needs no Fn key on a laptop. Tapping does nothing
-while you're typing in a text box. You can also set the key by hand in
-`%APPDATA%\SpaceEngineers2\ImprovedFlightControls\settings.txt`, for example
-`autolevel_key=Keyboard::I`, using the game's key names. In the same file,
-`autolevel_strength=1.0` sets how firmly it levels (0.2 = gentle, 2 = firm).
+O and I aren't used by the game's own controls and need no Fn key on a laptop. Tapping does
+nothing while you're typing in a text box. Everything is also in
+`%APPDATA%\SpaceEngineers2\ImprovedFlightControls\settings.txt` (see
+[How it works](docs/HOW-IT-WORKS.md#settings)).
 
 ## Known limits
 
@@ -89,6 +125,13 @@ while you're typing in a text box. You can also set the key by hand in
   levels slowly.
 - In space (no gravity) auto-level does nothing; the HUD still shows it's on.
 - The HUD messages appear with the ground altimeter, so they show near planets and moons.
+- Safe landing changes your thrust on the machine running the world: it works in single
+  player and when you host, not on someone else's server.
+- Safe landing measures from your cockpit, like the ground altimeter. A tall ship's lowest
+  point is nearer the ground than the cockpit.
+- A ship coming down very fast with weak brakes can still reach 100 m faster than 15 m/s; the
+  limit then brakes it as hard as the thrusters can.
+- The compass follows the camera, so in third person it shows where the camera looks.
 
 ## Logs
 
