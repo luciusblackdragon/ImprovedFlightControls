@@ -11,8 +11,8 @@
 | `Game/SafeLanding.cs` | The top speed near the ground. |
 | `Game/Compass.cs` | The line compass at the top of the screen. |
 | `Game/Keys.cs` | The two keys (auto-level, safe landing): tap to switch, hold to change. |
-| `Game/PluginSettingsMenu.cs` | The **Plugin settings** button in the main and Escape menus, and its panel. |
-| `Game/FlightSettingsPage.cs` | This plugin's section of that panel. |
+| `Game/PluginSettingsTab.cs` | The **Plugins** tab in the game's Settings screen, built from the game's own controls. |
+| `Game/FlightSettingsPage.cs` | This plugin's section of that tab. |
 | `FlightStatus.cs` | The status lines the HUD shows (AUTO-LEVEL ON, SAFE LANDING ON, key changed, ...). |
 | `Settings.cs` | Reads and writes `settings.txt`. |
 | `SE2Core/` | A small shared safety library: the log, and checking that the game still has what a feature needs. |
@@ -111,7 +111,7 @@ you press or release a key meanwhile, that's noticed and used.
 **Why not a toolbar slot?** The game saves each toolbar slot into your world as "this block
 setting on that block", and runs it on the server. A slot for a setting the game doesn't have
 could stop the world loading for anyone without the plugin, so safe landing uses a key and
-the settings panel instead.
+the Settings → Plugins tab instead.
 
 ## The compass
 
@@ -128,26 +128,31 @@ game screen is open: the game keeps a list of the screens that show the mouse po
 
 The keys are read from the game's raw input, the same way the game reads keys. A tap (pressed
 and released within 3 seconds) switches its feature on or off. Held for 3 seconds, or after
-**Change key** in the settings panel, the next key pressed becomes the new key (keys already
+clicking the key's button on the Settings → Plugins tab, the next key pressed becomes the new key (keys already
 held are ignored, Esc cancels, and a key already used by the other feature is refused). Keys
 are saved in `settings.txt`.
 
 ## Plugin settings
 
-The game builds the buttons of the main menu and the Escape menu in one place
-(`GameMenu.UpdateButtons`). Right after it does, the plugin adds **Plugin settings** above the
-last button, with an always-available command (the game's menu style greys out a button without
-one). Clicking it opens a panel drawn over the menu; it closes with **Close** or when the
-menu goes away.
+Each time the game makes its Settings screen (`OptionsScreen`), right after it has built its
+six tabs, the plugin adds a seventh, **Plugins**, to the same tab strip. The game shows the
+selected tab's contents in its own content area, so the plugin's page sits exactly where the
+others do. The page is built the way the game's own tabs are (checked against the game's code):
+each row is the game's description wrapper, a name on the left with the game's text style, and
+the game's own on/off switch, slider (with - and + buttons) or wide button on the right, with
+the spacing and column widths taken from the game's resources. Pointing at a row shows its
+explanation in the game's description area. Settings are saved as you change them, so the
+game's Apply button isn't involved. If a game update renames the switch, plain tick boxes are
+used instead.
 
-The panel is shared: plugins by the same author each add a section to one list that .NET keeps
+The tab is shared: plugins by the same author each add a section to one list that .NET keeps
 in memory while the game runs (it's never written anywhere). Whichever plugin gets there first
-adds the button; the others only add their section, so there is only ever one button.
+adds the tab; the others only add their section, so there is only ever one Plugins tab.
 
 ## Settings
 
-`%APPDATA%\SpaceEngineers2\ImprovedFlightControls\settings.txt` (all of it can be changed in the
-Plugin settings panel instead):
+`%APPDATA%\SpaceEngineers2\ImprovedFlightControls\settings.txt` (all of it can be changed on the
+Settings → Plugins tab instead):
 
 | Line | Default | Meaning |
 |---|---|---|

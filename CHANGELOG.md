@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.2
+
+- **Safe landing starts at the height above the ground**, exactly as the plugin's ground
+  altimeter shows it. It used to "look ahead" and start braking hundreds of metres higher on
+  a fast descent, which felt like it was going by sea level.
+- **Settings now live in the game's own Settings screen**, on a new **Plugins** tab after
+  Controls, built from the game's own switches, sliders and buttons so it looks like the other
+  tabs. Point at a setting to see what it does. This replaces the Plugin settings button and
+  its pop-up panel. Auto-level strength is now shown as a percentage (20-200%).
+
 ## 0.3.1
 
 - **Plugin settings button works.** It was greyed out: the game's menu style shows a button

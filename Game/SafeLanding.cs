@@ -11,8 +11,8 @@
 //   smoothly. If your inertia dampeners are off, it switches dampening on only while you're
 //   over the limit, or the thrusters wouldn't brake.
 //
-//   It also thinks ahead: coming down fast, it starts braking above 100 m - early enough to
-//   be at 15 m/s by the time you reach 100 m (assuming the ship can brake at about 6 m/s²).
+//   "Low" means below the set height above the GROUND, as the ground altimeter measures it
+//   (never sea level). It starts exactly there, not earlier.
 //
 //   Only the ship YOU are flying is affected (it must be where you are AND moving like you),
 //   and only while you're flying it. The limit is on your total speed - climbing and flying
@@ -67,8 +67,6 @@ internal static unsafe class SafeLanding
     /// speed, so only your ship - and anything docked to it - is affected.
     /// </summary>
     private const double SameShipMetres = 200;
-    /// <summary>The braking the look-ahead assumes (m/s²). Most ships can do better.</summary>
-    private const double AssumedBraking = 6;
 
     private static Feature _feature = null!;
 
@@ -194,10 +192,8 @@ internal static unsafe class SafeLanding
         if (r.Velocity is not { } yours || (v - yours).LengthSquared() > SameShipSpeed * SameShipSpeed)
             return;
         float limit = _limit;
-        // Look ahead: falling fast, start braking early enough to be at the limit by the height.
-        float downSpeed = Vector3.Dot(v, r.Down);
-        float lookAhead = downSpeed > limit ? (float)((downSpeed * downSpeed - limit * limit) / (2 * AssumedBraking)) : 0;
-        if (r.Ground > _height + lookAhead)
+        // Only below the set height above the GROUND (the ground altimeter's reading, not sea level).
+        if (r.Ground > _height)
             return;
 
         if (!speedLimit.HasValue || speedLimit.Value.Speed > limit)
@@ -271,10 +267,8 @@ internal static unsafe class SafeLanding
         if (Environment.TickCount64 - r.Time > FreshMs)
             return null;
         float limit = _limit;
-        float downSpeed = Vector3.Dot(v, r.Down);
-        float lookAhead = downSpeed > limit ? (float)((downSpeed * downSpeed - limit * limit) / (2 * AssumedBraking)) : 0;
-        if (r.Ground > _height + lookAhead)
-            return null;
+        if (r.Ground > _height)
+            return null;                                   // above the set height off the ground
 
         float speed = v.Length();
         if (speed < limit - 1 || speed < 0.1f)

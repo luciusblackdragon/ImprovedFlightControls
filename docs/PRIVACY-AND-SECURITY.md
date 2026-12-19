@@ -19,10 +19,10 @@ It reads these from the game's memory on your PC. Nothing is stored apart from t
 - Only while safe landing is on and your ship is low and too fast: it gives the game's thrust
   calculation a speed limit (and dampening, if yours is off) for that moment. Nothing is
   stored in the ship or the save.
-- It adds a **Plugin settings** button to the game's menus and its own readouts to the screen.
+- It adds a **Plugins** tab to the game's Settings screen and its own readouts to the screen.
 
 Nothing else in the game is changed. Game files, saves and content are never touched. The
-settings panel shared between plugins is a list in memory only; it's never written anywhere.
+settings tab shared between plugins is a list in memory only; it's never written anywhere.
 
 ## What it writes
 

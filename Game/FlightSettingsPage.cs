@@ -1,118 +1,78 @@
 // =====================================================================================
-// Game\FlightSettingsPage.cs - Improved Flight Controls' section of "Plugin settings"
+// Game\FlightSettingsPage.cs - Improved Flight Controls' section of the Settings > Plugins tab
 // -------------------------------------------------------------------------------------
 // IN PLAIN ENGLISH
-//   The switches, sliders and keys for this plugin, shown in the PLUGIN SETTINGS panel
-//   (main menu or Escape menu):
+//   The switches, sliders and keys for this plugin, shown on the PLUGINS tab of the game's
+//   Settings screen (main menu or Escape menu), in the game's own style:
 //     Auto-level     on/off, strength, key
-//     Safe landing   on/off, top speed, height, key
+//     Safe landing   on/off, top speed, height above the ground, key
 //     Compass        on/off
 //   Every change is saved straight away (settings.txt) and works at once.
-//   "Change key" waits for the next key you press (Esc cancels).
+//   Clicking a key button waits for the next key you press (Esc cancels).
 // =====================================================================================
-using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Controls.Primitives;
-using Avalonia.Layout;
-using Avalonia.Media;
 using Avalonia.Threading;
 using Keen.VRage.Core;
 using Keen.VRage.Library.Utils;
-using SE2Core;
 
 namespace ImprovedFlightControls.Game;
 
 internal static class FlightSettingsPage
 {
-    public static void Register() => PluginSettingsMenu.Register("Improved Flight Controls", Build);
-
-    private static IBrush Dim() => new SolidColorBrush(Color.FromArgb(0xFF, 0xA0, 0xA8, 0xB0));
+    public static void Register() => PluginSettingsTab.Register("Improved Flight Controls", Build);
 
     private static Control Build()
     {
-        var page = new StackPanel { Spacing = 8 };
+        var page = new StackPanel();
 
         // ---- auto-level (its on/off lives in the game, so it's switched on the game's thread)
-        page.Children.Add(Heading("Auto-level"));
-        var level = new CheckBox { Content = "Auto-level on (keeps the wings level in gravity)", IsChecked = AutoLevel.On, Foreground = Brushes.White };
-        level.IsCheckedChanged += (_, _) =>
-        {
-            bool want = level.IsChecked == true;
-            Singleton<VRageCore>.Instance.UpdateQueue.Enqueue(() => { if (AutoLevel.On != want) AutoLevel.Toggle(); });
-        };
-        page.Children.Add(level);
-        page.Children.Add(Slider("Strength", 0.2, 2, Settings.Strength, v => $"{v:0.0}", Settings.SetStrength));
-        page.Children.Add(KeyRow(Keys.Level));
+        page.Children.Add(PluginSettingsTab.OnOff("Auto-level",
+            "Keeps the wings level in gravity: rolls the ship back to level when you let go of roll.",
+            AutoLevel.On,
+            want => Singleton<VRageCore>.Instance.UpdateQueue.Enqueue(() => { if (AutoLevel.On != want) AutoLevel.Toggle(); })));
+        // Strength is shown as a percentage, so the slider's - and + buttons step by 1%.
+        page.Children.Add(PluginSettingsTab.Slider("Auto-level strength (%)",
+            "How hard auto-level rolls you back to level. 100% is the normal strength.",
+            20, 200, Math.Round(Settings.Strength * 100), 0, v => Settings.SetStrength(v / 100)));
+        page.Children.Add(KeyRow("Auto-level key", "Tap to switch auto-level on or off.", Keys.Level));
 
         // ---- safe landing
-        page.Children.Add(Heading("Safe landing"));
-        var landing = new CheckBox { Content = "Safe landing on (top speed near the ground)", IsChecked = Settings.SafeLanding, Foreground = Brushes.White };
-        landing.IsCheckedChanged += (_, _) => Settings.SetSafeLanding(landing.IsChecked == true);
-        page.Children.Add(landing);
-        page.Children.Add(Slider("Top speed", 5, 50, Settings.LandingSpeed, v => $"{Math.Round(v):0} m/s", Settings.SetLandingSpeed));
-        page.Children.Add(Slider("Below height", 20, 500, Settings.LandingHeight, v => $"{Math.Round(v / 10) * 10:0} m", Settings.SetLandingHeight));
-        page.Children.Add(KeyRow(Keys.Landing));
-        page.Children.Add(new TextBlock
-        {
-            Text = "Works in single player and when you host. Your thrusters do the braking; if dampeners are off, it uses them only while you're too fast.",
-            TextWrapping = TextWrapping.Wrap, FontSize = 12, Foreground = Dim(),
-        });
+        page.Children.Add(PluginSettingsTab.OnOff("Safe landing",
+            "Limits your speed while you're close to the ground. Your thrusters do the braking. Works in single player and on servers.",
+            Settings.SafeLanding, Settings.SetSafeLanding));
+        page.Children.Add(PluginSettingsTab.Slider("Safe landing top speed (m/s)",
+            "The fastest you can go while safe landing is limiting you.",
+            5, 50, Settings.LandingSpeed, 0, Settings.SetLandingSpeed));
+        page.Children.Add(PluginSettingsTab.Slider("Safe landing height (m)",
+            "Safe landing limits your speed below this height above the GROUND, as the plugin's ground altimeter shows it (not sea level).",
+            20, 500, Settings.LandingHeight, 0, Settings.SetLandingHeight));
+        page.Children.Add(KeyRow("Safe landing key", "Tap to switch safe landing on or off.", Keys.Landing));
 
         // ---- compass
-        page.Children.Add(Heading("Compass"));
-        var compass = new CheckBox { Content = "Line compass across the top of the screen (on planets)", IsChecked = Settings.Compass, Foreground = Brushes.White };
-        compass.IsCheckedChanged += (_, _) => Settings.SetCompass(compass.IsChecked == true);
-        page.Children.Add(compass);
+        page.Children.Add(PluginSettingsTab.OnOff("Compass",
+            "A line compass across the top of the screen while you're near a planet.",
+            Settings.Compass, Settings.SetCompass));
         return page;
     }
 
-    private static Control Heading(string text) =>
-        new TextBlock { Text = text, FontSize = 14, FontWeight = FontWeight.Bold, Foreground = Brushes.White, Margin = new Thickness(0, 6, 0, 0) };
-
-    /// <summary>A labelled slider; saves when you let go of it (not on every pixel of a drag).</summary>
-    private static Control Slider(string label, double min, double max, double value, Func<double, string> show, Action<double> save)
+    /// <summary>A key button showing the current key; clicking it waits for the next key pressed.</summary>
+    private static Control KeyRow(string label, string description, Keys.Binding b)
     {
-        var text = new TextBlock { Text = show(value), Width = 70, Foreground = Brushes.White, VerticalAlignment = VerticalAlignment.Center };
-        var slider = new Slider { Minimum = min, Maximum = max, Value = value, Width = 260, VerticalAlignment = VerticalAlignment.Center };
-        slider.PropertyChanged += (_, e) => { if (e.Property == RangeBase.ValueProperty) text.Text = show(slider.Value); };
-        // Save a moment after the last change, so dragging doesn't write the file many times.
-        var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) };
-        timer.Tick += (_, _) => { timer.Stop(); save(slider.Value); };
-        slider.PropertyChanged += (_, e) => { if (e.Property == RangeBase.ValueProperty) { timer.Stop(); timer.Start(); } };
-        slider.DetachedFromVisualTree += (_, _) => { if (timer.IsEnabled) { timer.Stop(); save(slider.Value); } };
-
-        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
-        row.Children.Add(new TextBlock { Text = label, Width = 110, Foreground = Dim(), VerticalAlignment = VerticalAlignment.Center });
-        row.Children.Add(slider);
-        row.Children.Add(text);
-        return row;
-    }
-
-    /// <summary>"Key: O  [Change key]" - the button waits for the next key pressed.</summary>
-    private static Control KeyRow(Keys.Binding b)
-    {
-        var current = new TextBlock { Text = Settings.Short(b.Current()), Width = 120, Foreground = Brushes.White, FontWeight = FontWeight.Bold, VerticalAlignment = VerticalAlignment.Center };
-        var change = new Button { Content = "Change key", Padding = new Thickness(10, 3) };
+        var button = new Button { Content = Settings.Short(b.Current()) };
         void Refresh() => Dispatcher.UIThread.Post(() =>
         {
-            current.Text = Settings.Short(b.Current());
-            change.Content = "Change key";
-            change.IsEnabled = true;
+            button.Content = Settings.Short(b.Current());
+            button.IsEnabled = true;
         });
-        change.Click += (_, _) =>
+        button.Click += (_, _) =>
         {
-            change.Content = "Press a key... (Esc cancels)";
-            change.IsEnabled = false;
+            button.Content = "Press a key... (Esc cancels)";
+            button.IsEnabled = false;
             Keys.CaptureEnded -= Refresh;
             Keys.CaptureEnded += Refresh;
             Keys.StartCapture(b);
         };
-        change.DetachedFromVisualTree += (_, _) => Keys.CaptureEnded -= Refresh;
-
-        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
-        row.Children.Add(new TextBlock { Text = "Key", Width = 110, Foreground = Dim(), VerticalAlignment = VerticalAlignment.Center });
-        row.Children.Add(current);
-        row.Children.Add(change);
-        return row;
+        button.DetachedFromVisualTree += (_, _) => Keys.CaptureEnded -= Refresh;
+        return PluginSettingsTab.ButtonRow(label, description, button);
     }
 }

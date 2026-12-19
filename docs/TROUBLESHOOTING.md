@@ -12,8 +12,8 @@ The log is `%APPDATA%\SpaceEngineers2\ImprovedFlightControls\ImprovedFlightContr
 | `Safe landing is braking through the cockpit's thrust input (first time this session).` | It braked from your PC (logged once). |
 | `Feature "Compass (top of screen)": ON (1 hooks)` | The compass can work. |
 | `Feature "Keys (auto-level, safe landing)": ON ...` | The keys work. |
-| `Feature "Plugin settings (menu button)": ON (1 hooks)` | The menu button can be added. |
-| `Plugin settings button added to the menu.` | The button is in the menu. |
+| `Feature "Plugin settings (Settings > Plugins tab)": ON (1 hooks)` | The Plugins tab can be added. |
+| `Plugins tab added to the Settings screen.` | The tab is there (first time the Settings screen opens). |
 | `Keys ready (auto-level O, safe landing I).` | The keys are listening. |
 | `Safe landing switched on.` / `off.` | Its key was tapped. |
 | `Safe landing is limiting speed (first time this session).` | It held the ship back (logged once). |
@@ -73,10 +73,10 @@ screenshot and your log.
 ## The compass isn't showing
 
 - It shows only near planets and moons, not at the very poles, and not while the HUD is
-  hidden. Check it's switched on in **Plugin settings**.
+  hidden. Check it's switched on in **Settings → Plugins**.
 
-## There's no Plugin settings button
+## There's no Plugins tab in Settings
 
-- Look for `Plugin settings button added to the menu.` in the log, or a
-  `Feature "Plugin settings (menu button)": OFF` line saying why. The keys and settings.txt still
+- Look for `Plugins tab added to the Settings screen.` in the log, or a
+  `Feature "Plugin settings (Settings > Plugins tab)": OFF` line saying why. The keys and settings.txt still
   work without it.

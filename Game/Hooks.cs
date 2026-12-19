@@ -17,8 +17,8 @@
 //     Safe landing (servers)   the same through the cockpit's thrust input, from your PC
 //     Compass            line compass across the top of the screen (Game\Compass.cs)
 //     Keys               tap to switch, hold to change the key (Game\Keys.cs)
-//     Plugin settings    a button in the main/Escape menu with this plugin's settings
-//                        (Game\PluginSettingsMenu.cs, Game\FlightSettingsPage.cs)
+//     Plugin settings    a Plugins tab in the game's Settings screen with this plugin's settings
+//                        (Game\PluginSettingsTab.cs, Game\FlightSettingsPage.cs)
 // =====================================================================================
 using SE2Core;
 
@@ -42,7 +42,7 @@ internal static class Hooks
         LandingClient = Feature.Define("Safe landing (servers)", SafeLanding.DeclareClient, Ground);
         CompassFeature = Feature.Define("Compass (top of screen)", Compass.Declare);
         KeysFeature = Feature.Define("Keys (auto-level, safe landing)", Keys.Declare);
-        Menu = Feature.Define("Plugin settings (menu button)", PluginSettingsMenu.Declare);
+        Menu = Feature.Define("Plugin settings (Settings > Plugins tab)", PluginSettingsTab.Declare);
     }
 
     /// <summary>Once, right after the features are installed.</summary>

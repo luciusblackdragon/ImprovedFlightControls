@@ -11,8 +11,8 @@ A Space Engineers 2 client plugin for the SE2 Plugin Loader. Flight aids for pil
   above the ground. Your own thrusters do the braking. The HUD always shows whether it's on.
 - **Compass.** Near a planet or moon, a line compass across the top of the screen shows which
   way you're looking (N, NE, E ... and the exact heading). It hides while a game screen is open.
-- **Plugin settings.** A **Plugin settings** button in the main menu and the Escape menu, with
-  every setting and key of this plugin.
+- **Plugin settings.** A **Plugins** tab in the game's own **Settings** screen, in the game's
+  style, with every setting and key of this plugin.
 
 (This plugin was planned as "Collision Assist". The collision warnings are still planned; see
 [the plan](docs/COLLISION-ASSIST-PLAN.md).)
@@ -77,8 +77,9 @@ where the nose points) and the gyroscopes follow it.
    when it's off), in its own spot under the other readouts.
 3. While you're less than 100 m above the ground, the ship won't go faster than 15 m/s. When
    it's holding you back, the box says **SAFE LANDING - LIMITING TO 15 m/s**.
-4. Coming down fast, it starts braking above 100 m, early enough to be at 15 m/s by 100 m (if
-   the ship can brake reasonably well).
+4. "100 m" is the height above the GROUND, as the plugin's own ground altimeter shows it
+   (not the game's sea-level altimeter). Braking starts at that height, not before, so come
+   down at a sensible speed: a ship that hits 100 m at 100 m/s may not slow to 15 m/s in time.
 5. Tap **I** again to switch it off. It's remembered between games.
 
 It uses the game's own speed limit, so the thrusters brake smoothly; it never grabs the ship.
@@ -87,7 +88,7 @@ cockpit's speed boost on. Only your ship is affected, plus anything docked to it
 If your inertia dampeners are off, it uses them only while you're too fast. It works in
 single player, when hosting, and on dedicated servers (there it brakes through your cockpit's
 thrust input, as if you pressed the keys). The speed and the
-height can be changed in **Plugin settings**.
+height can be changed in **Settings → Plugins**.
 
 ### Compass
 
@@ -95,20 +96,21 @@ Near a planet or moon, a strip across the top centre of the screen shows the dir
 **looking**, with N, NE, E... and the exact heading (000-359°) under the centre mark. North is
 the planet's north pole, the same north as the Planet Maps plugin. It hides in space, at the
 very poles, while the HUD is hidden, and whenever a game screen (control panel, inventory,
-Escape menu, toolbar setup...) is open. Switch it off in **Plugin settings**.
+Escape menu, toolbar setup...) is open. Switch it off in **Settings → Plugins**.
 
 ### Plugin settings
 
-In the main menu, or the menu you get with Escape in game, click **Plugin settings**. The
-panel has every setting of this plugin: auto-level on/off and strength, safe landing on/off,
-top speed and height, the compass, and **Change key** buttons for both keys. Changes are saved
-straight away. Close it with **Close**.
+Open the game's **Settings** (main menu, or the menu you get with Escape in game) and pick
+the **Plugins** tab, after Controls. It looks and works like the game's own tabs: point at a
+setting to see what it does on the right. It has auto-level on/off and strength, safe landing
+on/off, top speed and height above the ground, the compass, and a button for each key (click
+it, then press the new key). Changes are saved straight away; there's no need to press Apply.
 
 ## Keys
 
 | Key | What it does | Change it |
 |---|---|---|
-| **O** (tap) | Auto-level on/off | **Plugin settings** → Change key, or hold the key for **3 seconds** and press the new key (Esc cancels). |
+| **O** (tap) | Auto-level on/off | **Settings → Plugins** → click the key button, or hold the key for **3 seconds** and press the new key (Esc cancels). |
 | **I** (tap) | Safe landing on/off | The same. |
 
 O and I aren't used by the game's own controls and need no Fn key on a laptop. Tapping does
