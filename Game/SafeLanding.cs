@@ -42,6 +42,7 @@ using Keen.Game2.Simulation.WorldObjects.CubeGrids;
 using Keen.Game2.Simulation.WorldObjects.Movement;
 using Keen.VRage.Core;
 using Keen.VRage.Core.Game.Data;
+using Keen.VRage.DCS.Scenes;
 using Keen.VRage.Library.Mathematics;
 using Keen.VRage.Physics.Data;
 using SE2Core;
@@ -78,8 +79,13 @@ internal static class SafeLanding
         _feature = f;
         // Both run every tick while you're in a cockpit: the first in normal steering, the
         // second in target-based gyro mode.
+        // These only note which ship you're flying: they run inside the game's own per-tick
+        // work, where a change to your thrust keys isn't passed on to the server.
         f.Postfix(typeof(CockpitInputHandlerComponent), "UpdateRotationData", typeof(SafeLanding), nameof(CockpitPostfix));
         f.Postfix(typeof(CockpitInputHandlerComponent), "ComputeReticlePositioning", typeof(SafeLanding), nameof(CockpitPostfix));
+        // The adjusting happens just before your PC's world ticks - the same place your own key
+        // presses take effect - so it's used for thrust and sent to the server like a key press.
+        f.Prefix(typeof(Scene), "Tick", typeof(SafeLanding), nameof(TickPrefix));
         _observedBlock = f.NeedField(typeof(CockpitInputHandlerComponent), "_observedBlock");
         // Leaving the seat (or the cockpit switching off): put your own keys back first, so
         // the ship isn't left with safe landing's thrust.
@@ -162,14 +168,40 @@ internal static class SafeLanding
     private static CubeGridComponent? _writtenFor;
     private static bool _logged;
 
-    /// <summary>
-    /// Every tick in the cockpit (your PC): while you'd come down too fast, adjusts the movement
-    /// value the cockpit hands the game (and the server); otherwise puts your own keys back.
-    /// </summary>
+    // The ship you're flying, the world (scene) it's in, and when the cockpit last said so.
+    private static volatile CubeGridComponent? _flying;
+    private static volatile Scene? _flyingScene;
+    private static long _flyingSeen;
+    /// <summary>The cockpit counts as left if it hasn't reported for this long (ms).</summary>
+    private const long CockpitGoneMs = 300;
+
+    /// <summary>Every tick in the cockpit (your PC): notes which ship you're flying.</summary>
     private static void CockpitPostfix(CockpitInputHandlerComponent __instance) => _feature.Run(() =>
     {
         if (_observedBlock!.GetValue(__instance) is not CubeBlockComponent block || block.Grid is not { } grid)
             return;
+        _flyingScene = grid.Entity.Scene;
+        _flying = grid;
+        Interlocked.Exchange(ref _flyingSeen, Environment.TickCount64);
+    });
+
+    /// <summary>
+    /// Just before a world ticks. For your PC's world, while you're in a cockpit: while you'd
+    /// come down too fast, adjusts the movement value the cockpit hands the game (and the
+    /// server); otherwise puts your own keys back. (The server's own world, in single player,
+    /// is a different scene and is left alone.)
+    /// </summary>
+    private static void TickPrefix(Scene __instance) => _feature.Run(() =>
+    {
+        if (_flyingScene is not { } scene || !ReferenceEquals(scene, __instance))
+            return;
+        if (_flying is not { } grid || Environment.TickCount64 - Interlocked.Read(ref _flyingSeen) > CockpitGoneMs)
+        {
+            // Not in the cockpit any more: hand back your keys if we'd changed them.
+            if (_written != null)
+                Restore();
+            return;
+        }
         var data = grid.Entity.Data;
         if (!data.TryGet<ControlData>(out var control))
             return;
@@ -200,7 +232,11 @@ internal static class SafeLanding
         data.Set(new ControlData { Movement = m, Rotation = control.Rotation });
         _written = m;
         _writtenFor = grid;
-        if (!_logged) { _logged = true; Log.Write("Safe landing is easing your descent (first time this session)."); }
+        if (!_logged)
+        {
+            _logged = true;
+            Log.Write($"Safe landing is easing your descent (first time this session): {_reading?.Ground ?? 0:0} m above the ground, safe descent {_shownLimit:0.#} m/s, keys {_player} -> {m}.");
+        }
     });
 
     private static bool Near(Vector3 a, Vector3 b) => (a - b).LengthSquared() < 1e-6f;
@@ -218,6 +254,8 @@ internal static class SafeLanding
     /// <summary>Just before the cockpit stops handling your keys (leaving the seat, and so on).</summary>
     private static void DeactivatePrefix() => _feature.Run(() =>
     {
+        _flying = null;
+        _flyingScene = null;
         if (_written != null)
             Restore();
     });

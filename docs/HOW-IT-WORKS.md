@@ -87,7 +87,10 @@ That gives about 29 m/s at 200 m and 40 m/s at 300 m.
 
 1. Ten times a second, the ground altimeter's height reading is handed to safe landing, with
    the ship's position and which way is down (towards the planet's centre).
-2. Every game tick while you're in the cockpit (on your PC), safe landing looks at the
+2. Every game tick while you're in the cockpit (on your PC), just before your PC's world
+   ticks - the same point where your own key presses take effect, so the change is used and
+   sent to the server like a key press (a change made inside the game's per-tick work isn't
+   sent) - safe landing looks at the
    cockpit's "movement" value: which thrust keys you're pressing, in the ship's own frame, the
    value the game uses for thrust and sends to the server. It reads the ship's velocity and
    works out how fast you're coming down.

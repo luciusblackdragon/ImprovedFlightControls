@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.1
+
+- **Safe landing now actually reaches the server.** It changed your thrust keys from inside the
+  game's own per-tick work, where the change is seen on your PC but never sent to the server -
+  so on a server the ship kept coming down at full speed. It now makes the change just before
+  your PC's world ticks, the same point where your own key presses take effect.
+- The log line when it first eases your descent now includes the height, the safe speed and
+  the key values, to help track down problems.
+
 ## 0.4.0
 
 - **Safe landing is now a descent profile.** Every height above the ground has a safe descent

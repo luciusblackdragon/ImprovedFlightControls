@@ -7,8 +7,8 @@ The log is `%APPDATA%\SpaceEngineers2\ImprovedFlightControls\ImprovedFlightContr
 |---|---|
 | `Feature "Ground altimeter (flight HUD)": ON (2 hooks)` | The ground altimeter is working. |
 | `Feature "Auto-level": ON (1 hooks)`, `"Auto-level (target-based gyro)"`, `"Auto-level (character)"` | Auto-level can work in normal steering, target-based gyro mode, and as a character. |
-| `Feature "Safe landing": ON (3 hooks)` | Safe landing can work (single player and servers). |
-| `Safe landing is easing your descent (first time this session).` | It adjusted your thrust keys (logged once). |
+| `Feature "Safe landing": ON (4 hooks)` | Safe landing can work (single player and servers). |
+| `Safe landing is easing your descent (first time this session): ...` | It adjusted your thrust keys (logged once). |
 | `Feature "Compass (top of screen)": ON (1 hooks)` | The compass can work. |
 | `Feature "Keys (auto-level, safe landing)": ON ...` | The keys work. |
 | `Feature "Plugin settings (Settings > Plugins tab)": ON (1 hooks)` | The Plugins tab can be added. |
