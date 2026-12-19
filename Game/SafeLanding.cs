@@ -63,19 +63,26 @@ internal static class SafeLanding
     /// </summary>
     private const float Clearance = 3;
 
-    // THE CONTROLLER IS CALM ON PURPOSE. On a server the ship's speed as seen from your PC
-    // jumps about from reading to reading, and thrust takes a moment to arrive. Reacting
-    // hard to each reading made the ship slow down, surge, slow down. So: the speed is
-    // smoothed, the thrust follows it gently, and it never changes quickly.
+    // HOW THE CONTROLLER THINKS. Two separate jobs:
+    //   - GOING DOWN (you hold "down"): it lets through only part of your down key - less and
+    //     less as you near the safe speed, none at it. So the speed never builds faster than
+    //     the brakes could undo, however strong the ship's down thrusters are.
+    //   - BRAKING (you're over the safe speed): thrust against your motion, in proportion to
+    //     how far over you are, plus a slowly-learned "hold" part.
+    // The speed is lightly smoothed, because on a server it jumps a little between readings.
 
-    /// <summary>How much of each new speed reading is mixed into the smoothed speed (ten readings a second: about half a second of smoothing).</summary>
-    private const float Smoothing = 0.25f;
-    /// <summary>Thrust (0..1) per m/s the smoothed speed is over (or, when you hold "down", under) the safe speed.</summary>
-    private const float NowGain = 0.1f;
+    /// <summary>How much of each new speed reading is mixed into the smoothed speed (ten readings a second: about a fifth of a second of smoothing).</summary>
+    private const float Smoothing = 0.5f;
+    /// <summary>Braking thrust (0..1) per m/s over the safe speed: full braking at about 7 m/s (15 mph) over.</summary>
+    private const float BrakeGain = 0.15f;
+    /// <summary>How much of your "down" key gets through per m/s you are under the safe speed: all of it only when 25 m/s under.</summary>
+    private const float DownGain = 0.04f;
     /// <summary>Thrust (0..1) the "hold" part gains per second for each m/s over the safe speed.</summary>
     private const float HoldGain = 0.12f;
-    /// <summary>The thrust never changes faster than this (0..1 per second): no slamming on or off.</summary>
-    private const float MaxChange = 1.5f;
+    /// <summary>Braking never changes faster than this (0..1 per second).</summary>
+    private const float MaxChange = 4f;
+    /// <summary>Your "down" key is let back in no faster than this (0..1 per second); it is cut back at once.</summary>
+    private const float DownChange = 1.5f;
     /// <summary>The safe speed is read for where you'll be this many seconds from now (heights are steady, so this is a safe way to look ahead).</summary>
     private const float HeightLead = 0.6f;
     /// <summary>With no "down" key held, it only steps in from this far (m/s) under the safe speed.</summary>
@@ -83,7 +90,7 @@ internal static class SafeLanding
 
     // The steady "hold" part of the thrust, the thrust last sent (+ = against your motion,
     // - = with it, i.e. descending), and when they were last updated.
-    private static float _hold, _thrust;
+    private static float _hold, _thrust, _letDown;
     private static long _lastAdjust;
 
     /// <summary>One height reading from the altimeter: never changed once made, so threads can share it.</summary>
@@ -286,7 +293,7 @@ internal static class SafeLanding
         const float Mph = (float)Settings.MphPerMs;
         float raw = r.Velocity is { } x ? x.Length() * Mph : float.NaN;
         Log.Write($"Safe landing: {r.Ground:0} m up, safe {limit * Mph:0} mph, speed {speed * Mph:0} mph smoothed ({raw:0} last reading), "
-            + $"thrust {_thrust:0.00} (hold {_hold:0.00}), keys {player}, sent {_written?.ToString() ?? "your keys"}.");
+            + $"braking {_thrust:0.00} (hold {_hold:0.00}), down key let through {_letDown:0.00}, keys {player}, sent {_written?.ToString() ?? "your keys"}.");
     }
 
     private static bool Near(Vector3 a, Vector3 b) => (a - b).LengthSquared() < 1e-6f;
@@ -320,6 +327,7 @@ internal static class SafeLanding
         {
             _hold = 0;                                       // off, or no fresh height: start afresh next time
             _thrust = 0;
+            _letDown = 0;
             return null;
         }
         // Your velocity: worked out from how far the ship actually moved between the altimeter's
@@ -337,9 +345,12 @@ internal static class SafeLanding
         float steep = total > 0.5f ? Math.Clamp((descent / total - 0.2f) / 0.3f, 0f, 1f) : 0f;
         float speed = descent + steep * (total - descent);
         Vector3 against = r.Down;
-        if (steep > 0)
+        // (At low speed the direction of travel is too uncertain to push against - that would
+        // shove the ship sideways - so there it brakes straight up.)
+        float aim = steep * Math.Clamp((total - 3f) / 5f, 0f, 1f);
+        if (aim > 0)
         {
-            against = r.Down + (v / total - r.Down) * steep;
+            against = r.Down + (v / total - r.Down) * aim;
             float length = against.Length();
             against = length > 0.001f ? against / length : r.Down;
         }
@@ -350,8 +361,9 @@ internal static class SafeLanding
         float limit = SafeDescent(r.Ground - Math.Max(0, descent) * HeightLead, _touchdown, _braking);
         Diagnose(r, speed, limit, player);
 
-        // Are you asking to go down? (How much of your keys points that way.)
-        float pushingDown = Vector3.Dot(player, down), pressed = player.Length();
+        // Are you asking to go down? (How much of your keys points straight down.)
+        Vector3 trueDown = Keen.VRage.Core.WorldTransform.TransformDirectionInv(r.Down, ship);
+        float pushingDown = Vector3.Dot(player, trueDown);
         float asking = pushingDown > 0.05f ? Math.Min(pushingDown, 1f) : 0f;
 
         long nowTicks = System.Diagnostics.Stopwatch.GetTimestamp();
@@ -362,29 +374,32 @@ internal static class SafeLanding
         {
             _hold = 0;
             _thrust = 0;
+            _letDown = 0;
             return null;
         }
         _shownLimit = limit;
+        float over = speed - limit;                          // m/s; negative = under the safe speed
 
-        // The thrust wanted along that direction: + against your motion (braking), - with it
-        // (descending - only as far as your own "down" key asks). Two parts:
-        //   - one that follows how far over or under the safe speed you are now;
+        // GOING DOWN: how much of your "down" key gets through. All of it far under the safe
+        // speed, less as you near it, none at or over it. Cut back at once, let back in gently.
+        float allow = asking > 0 ? Math.Clamp(-over * DownGain, 0f, 1f) : 0f;
+        _letDown = allow < _letDown ? allow : Math.Min(allow, _letDown + DownChange * dt);
+
+        // BRAKING: thrust against your motion. Two parts:
+        //   - one in proportion to how far over the safe speed you are now;
         //   - a "hold" part that builds up slowly while you're over and eases off while under,
         //     until it's what this ship needs to stay at the safe speed (whatever its weight
         //     and thrusters, dampeners on or off).
-        float over = speed - limit;                          // m/s; negative = under the safe speed
-        if (asking == 0 && _thrust < 0)
-            _thrust = 0;                                     // you let go of "down": stop descending thrust at once
-        _hold = Math.Clamp(_hold + HoldGain * over * dt, -asking, 1f);
-        float wanted = Math.Clamp(_hold + NowGain * over, -asking, 1f);
-        // ...and it only ever changes gradually.
+        _hold = Math.Clamp(_hold + HoldGain * over * dt, 0f, 1f);
+        float wanted = Math.Clamp(_hold + BrakeGain * over, 0f, 1f);
         _thrust += Math.Clamp(wanted - _thrust, -MaxChange * dt, MaxChange * dt);
 
-        // Your keys, with the part that points that way taken out (safe landing is doing that
-        // part now); keys pushing across it are left alone. Then safe landing's thrust.
+        // Your keys, with the straight-down part scaled back to what's allowed (keys pushing
+        // any other way are left alone), then the braking thrust. Going down follows YOUR key
+        // exactly, so it adds no sideways push of its own.
         Vector3 m = player;
-        if (asking > 0 && pressed > 0.001f)
-            m *= 1 - Math.Clamp(pushingDown / pressed, 0f, 1f);
+        if (asking > 0)
+            m -= trueDown * (pushingDown * (1 - _letDown));
         m -= down * _thrust;
 
         m = new Vector3(Math.Clamp(m.X, -1f, 1f), Math.Clamp(m.Y, -1f, 1f), Math.Clamp(m.Z, -1f, 1f));

@@ -106,16 +106,18 @@ per second.
    direction it works against is the way you're moving; nearly level, it's only the downward
    part; in between, a smooth blend. (A tilted ship holding "down" slides along its own
    "down", so without this the speedometer would read well above the limit.)
-   The speed is smoothed over about half a second, because on a server the ship's speed as
-   seen from your PC jumps about from reading to reading. The safe speed is read for where
-   you'll be about half a second from now. The thrust along that direction then has two
-   parts: one that follows how far over or under the safe speed you are, and a "hold" part
-   that builds up slowly while you're over and eases off while you're under, until it's what
-   this ship needs to stay at the safe speed (whatever its weight, thrusters or dampener
-   setting). It only ever changes gradually. While you hold "down", safe landing takes over
-   that part of your keys and feeds the down thrust in itself, never more than you asked for;
-   keys pushing across that direction are left alone. Let go of "down" and its down thrust
-   stops at once.
+   The speed is lightly smoothed (about a fifth of a second), because on a server the
+   ship's speed as seen from your PC jumps a little from reading to reading. The safe speed
+   is read for where you'll be about half a second from now. Then two separate jobs:
+   - **Going down.** While you hold "down", only part of that key is let through: all of it
+     when you're far under the safe speed, less and less as you near it, none at it. So speed
+     can't build faster than the brakes could undo, however strong the down thrusters are.
+     It follows your own key exactly, so it adds no sideways push.
+   - **Braking.** Over the safe speed, it thrusts against your motion in proportion to how
+     far over you are, plus a "hold" part that builds up slowly until it's what this ship
+     needs to stay at the safe speed (whatever its weight, thrusters or dampener setting).
+     At low speed it brakes straight up rather than against the direction of travel, which
+     is too uncertain there and would push the ship sideways.
 4. The moment it isn't needed, your own value is put back exactly. If you press or release a
    key meanwhile, that's noticed and used.
 

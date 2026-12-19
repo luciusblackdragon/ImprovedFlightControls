@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.5.5
+
+- **Safe landing now holds back your "down" key as you near the safe speed**, instead of
+  letting the ship race up to it and then trying to brake. On a ship with strong down
+  thrusters the old way overshot badly (0.5.4 made that worse by reacting slowly) and the
+  ship hit the ground hard.
+- **Less sideways drift on a straight descent.** Going down now follows your own key exactly,
+  and at low speed braking pushes straight up instead of against a jittery direction of travel.
+- Braking reacts faster again (0.5.4 was too slow).
+
 ## 0.5.4
 
 - **Safe landing is now calm instead of twitchy.** On a server the ship's speed, as your PC sees
