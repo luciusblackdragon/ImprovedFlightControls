@@ -8,10 +8,11 @@
 //     autolevel_strength=1.0           how firmly it levels (0.2 = gentle .. 2 = firm)
 //     safelanding=off                  safe landing on or off (remembered between games)
 //     safelanding_key=Keyboard::I      the key that switches safe landing on and off
-//     safelanding_speed=15             safe landing's top speed near the ground (m/s, 5..50)
-//     safelanding_height=100           ...below this height above the ground (m, 20..500)
-//     safelanding_lookahead=off        coming down fast, start braking above that height, early
-//                                      enough to be at the top speed by the time you reach it
+//     safelanding_speed=15             safe landing's descent speed near the ground (m/s, 5..50)
+//     safelanding_height=100           ...below this height above the ground (m, 20..500); higher
+//                                      up it allows faster descents, see safelanding_braking
+//     safelanding_braking=3            how gently it slows your descent (m/s², 1..8): it allows
+//                                      only descent speeds it can brake from at this rate
 //     compass=on                       the line compass across the top of the screen
 //
 //   Every setting can also be changed in game, on the plugin's settings page; keys can also
@@ -35,7 +36,7 @@ internal static class Settings
     private static string _levelKey = DefaultLevelKey;
     private static double _strength = 1.0;
     private static bool _landing;
-    private static bool _lookAhead;
+    private static double _braking = 3;
     private static string _landingKey = DefaultLandingKey;
     private static double _landingSpeed = 15, _landingHeight = 100;
     private static bool _compass = true;
@@ -53,7 +54,7 @@ internal static class Settings
     public static string LevelKey { get { Load(); lock (Lock) return _levelKey; } }
     public static double Strength { get { Load(); lock (Lock) return _strength; } }
     public static bool SafeLanding { get { Load(); lock (Lock) return _landing; } }
-    public static bool LandingLookAhead { get { Load(); lock (Lock) return _lookAhead; } }
+    public static double LandingBraking { get { Load(); lock (Lock) return _braking; } }
     public static string LandingKey { get { Load(); lock (Lock) return _landingKey; } }
     public static double LandingSpeed { get { Load(); lock (Lock) return _landingSpeed; } }
     public static double LandingHeight { get { Load(); lock (Lock) return _landingHeight; } }
@@ -63,9 +64,9 @@ internal static class Settings
     public static void SetLandingKey(string key) { if (IsKeyName(key)) Change(() => _landingKey = key); }
     public static void SetStrength(double v) => Change(() => _strength = Math.Clamp(Math.Round(v, 2), 0.2, 2));
     public static void SetSafeLanding(bool on) => Change(() => _landing = on);
-    public static void SetLandingLookAhead(bool on) => Change(() => _lookAhead = on);
+    public static void SetLandingBraking(double v) => Change(() => _braking = Math.Clamp(Math.Round(v, 1), 1, 8));
     public static void SetLandingSpeed(double v) => Change(() => _landingSpeed = Math.Clamp(Math.Round(v), 5, 50));
-    public static void SetLandingHeight(double v) => Change(() => _landingHeight = Math.Clamp(Math.Round(v / 10) * 10, 20, 500));
+    public static void SetLandingHeight(double v) => Change(() => _landingHeight = Math.Clamp(Math.Round(v), 20, 500));
     public static void SetCompass(bool on) => Change(() => _compass = on);
 
     private static void Change(Action set)
@@ -101,7 +102,7 @@ internal static class Settings
                         case "safelanding_key" when IsKeyName(value): _landingKey = value; break;
                         case "safelanding_speed" when Number(value, 5, 50) is double v: _landingSpeed = v; break;
                         case "safelanding_height" when Number(value, 20, 500) is double v: _landingHeight = v; break;
-                        case "safelanding_lookahead": _lookAhead = value.Equals("on", StringComparison.OrdinalIgnoreCase); break;
+                        case "safelanding_braking" when Number(value, 1, 8) is double v: _braking = v; break;
                         case "compass": _compass = !value.Equals("off", StringComparison.OrdinalIgnoreCase); break;
                     }
                 }
@@ -140,7 +141,7 @@ internal static class Settings
                  + $"safelanding_key={_landingKey}\n"
                  + $"safelanding_speed={_landingSpeed.ToString("0", c)}\n"
                  + $"safelanding_height={_landingHeight.ToString("0", c)}\n"
-                 + $"safelanding_lookahead={(_lookAhead ? "on" : "off")}\n"
+                 + $"safelanding_braking={_braking.ToString("0.#", c)}\n"
                  + $"compass={(_compass ? "on" : "off")}\n";
         try
         {

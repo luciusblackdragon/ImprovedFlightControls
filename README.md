@@ -7,8 +7,9 @@ A Space Engineers 2 client plugin for the SE2 Plugin Loader. Flight aids for pil
   The game's altimeter gets a small **SEA LEVEL** label so the two can't be mixed up.
 - **Auto-level.** Tap a key and, in gravity, your ship (or you, on a jetpack) is kept
   wings-level: roll is taken out, pitch and turning are yours.
-- **Safe landing.** Tap a key and your ship can't go faster than 15 m/s while it's under 100 m
-  above the ground. Your own thrusters do the braking. The HUD always shows whether it's on.
+- **Safe landing.** Tap a key and your ship can't come down faster than is safe for its height
+  above the ground: 15 m/s under 100 m, a little faster higher up. Your own thrusters do the
+  braking. The HUD always shows whether it's on.
 - **Compass.** Near a planet or moon, a line compass across the top of the screen shows which
   way you're looking (N, NE, E ... and the exact heading). It hides while a game screen is open.
 - **Plugin settings.** A **Plugins** tab in the game's own **Settings** screen, in the game's
@@ -75,71 +76,35 @@ where the nose points) and the gyroscopes follow it.
 1. Fly a ship near a planet or moon.
 2. Tap **I**. The flight HUD shows a blue **SAFE LANDING ON** box (grey **SAFE LANDING OFF**
    when it's off), in its own spot under the other readouts.
-3. While you're less than 100 m above the ground, the ship won't go faster than 15 m/s. When
-   it's holding you back, the box says **SAFE LANDING - LIMITING TO 15 m/s**.
-4. "100 m" is the height above the GROUND, as the plugin's own ground altimeter shows it
-   (not the game's sea-level altimeter). Braking starts at that height, not before, so come
-   down at a sensible speed: a ship that hits 100 m at 100 m/s may not slow to 15 m/s in time.
-   For that, switch on **Safe landing look-ahead** (Settings → Plugins, off to start with):
-   coming down fast, it then also starts braking higher up, early enough to be at 15 m/s by
-   100 m. Below 100 m it always limits, whether look-ahead is on or off.
-5. Tap **I** again to switch it off. It's remembered between games.
+3. Every height above the ground gets a safe descent speed: **15 m/s below 100 m**, and higher
+   up a bit faster, so you can still slow to 15 m/s by 100 m. With the normal braking that's
+   about **29 m/s at 200 m** and **40 m/s at 300 m**.
+4. Hold "down" from 200 m and the ship comes down firmly, slowing as it gets lower. As you
+   get close to the safe speed your down thrust is eased off, and at the safe speed it does
+   nothing. If you're coming down faster than that (falling, or arriving fast from higher
+   up), it thrusts upwards: gently just over, fully when well over. While it's doing either,
+   the box says **SAFE LANDING - MAX DESCENT 29 m/s** (the safe speed where you are).
+5. Only your downward speed is limited. Flying sideways or climbing near the ground isn't.
+6. Tap **I** again to switch it off. It's remembered between games.
 
-It uses the game's own speed limit, so the thrusters brake smoothly; it never grabs the ship.
-The limit is on your total speed (climbing and sideways too), and it also applies with the
-cockpit's speed boost on. Only your ship is affected, plus anything docked to it.
-If your inertia dampeners are off, it uses them only while you're too fast. It works in
-single player, when hosting, and on dedicated servers (there it brakes through your cockpit's
-thrust input, as if you pressed the keys). The speed and the
-height can be changed in **Settings → Plugins**.
+The height is your height above the GROUND, as the plugin's own ground altimeter shows it (not
+the game's sea-level altimeter). It works like you would by hand, through your cockpit's
+thrust keys: letting go of "down" and pressing "up". So it works the same in single player and
+on any server, and the server doesn't need the plugin. Your own keys go back the moment it's no
+longer needed. Under **Settings → Plugins** you can change the landing speed, the height, and
+the braking: lower braking is gentler and slower from high up, higher is quicker but needs
+stronger up thrusters.
 
-### Compass
-
-Near a planet or moon, a strip across the top centre of the screen shows the direction you're
-**looking**, with N, NE, E... and the exact heading (000-359°) under the centre mark. North is
-the planet's north pole, the same north as the Planet Maps plugin. It hides in space, at the
-very poles, while the HUD is hidden, and whenever a game screen (control panel, inventory,
-Escape menu, toolbar setup...) is open. Switch it off in **Settings → Plugins**.
-
-### Plugin settings
-
-Open the game's **Settings** (main menu, or the menu you get with Escape in game) and pick
-the **Plugins** tab, after Controls. It looks and works like the game's own tabs: point at a
-setting to see what it does on the right. It has auto-level on/off and strength, safe landing
-on/off, top speed and height above the ground, the compass, and a button for each key (click
-it, then press the new key). Changes are saved straight away; there's no need to press Apply.
-
-## Keys
-
-| Key | What it does | Change it |
-|---|---|---|
-| **O** (tap) | Auto-level on/off | **Settings → Plugins** → click the key button, or hold the key for **3 seconds** and press the new key (Esc cancels). |
-| **I** (tap) | Safe landing on/off | The same. |
-
-O and I aren't used by the game's own controls and need no Fn key on a laptop. Tapping does
-nothing while you're typing in a text box. Everything is also in
-`%APPDATA%\SpaceEngineers2\ImprovedFlightControls\settings.txt` (see
-[How it works](docs/HOW-IT-WORKS.md#settings)).
-
-## Known limits
-
-- Built against Space Engineers 2 4.1.1.97 (Steam). A game update can switch a feature off;
-  the log says which.
-- The ground altimeter measures from the block you are controlling the ship from (usually the
-  cockpit), not from the lowest point of the ship.
-- Auto-level keeps the **cockpit** level. A cockpit built at an angle on its ship levels the
-  cockpit, not the ship.
 - Auto-level only turns the ship as fast as its gyroscopes allow, so a big ship with few gyros
   levels slowly.
 - In space (no gravity) auto-level does nothing; the HUD still shows it's on.
 - The HUD messages appear with the ground altimeter, so they show near planets and moons.
-- On a server, safe landing brakes by adjusting your cockpit's thrust input (like pressing
-  the keys yourself), so it's a little less smooth than in single player, and needs thrusters
-  pointing the right way to brake.
+- Safe landing brakes with your up thrusters, so it needs some. Set the braking lower if your
+  ship can't slow down as fast as it allows.
 - Safe landing measures from your cockpit, like the ground altimeter. A tall ship's lowest
   point is nearer the ground than the cockpit.
-- A ship coming down very fast with weak brakes can still reach 100 m faster than 15 m/s; the
-  limit then brakes it as hard as the thrusters can.
+- A ship falling from very high up, or with weak up thrusters, can still arrive faster than
+  the safe speed; it then brakes as hard as the thrusters can.
 - The compass follows the camera, so in third person it shows where the camera looks.
 
 ## Logs

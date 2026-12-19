@@ -8,7 +8,7 @@
 | `Game/Hooks.cs` | The list of features. Each is switched on separately, only if the game still has everything it needs. |
 | `Game/GroundAltimeter.cs` | The GROUND readout and SEA LEVEL label on the flight HUD, and the auto-level and safe landing status boxes under them. Also hands the ground height to safe landing. |
 | `Game/AutoLevel.cs` | Keeps the ship (or your jetpacking character) wings-level. |
-| `Game/SafeLanding.cs` | The top speed near the ground. |
+| `Game/SafeLanding.cs` | Safe landing: a safe descent speed for every height above the ground. |
 | `Game/Compass.cs` | The line compass at the top of the screen. |
 | `Game/Keys.cs` | The two keys (auto-level, safe landing): tap to switch, hold to change. |
 | `Game/PluginSettingsTab.cs` | The **Plugins** tab in the game's Settings screen, built from the game's own controls. |
@@ -80,33 +80,27 @@ or switch auto-level off, the game gets exactly your own keys back.
 
 ## Safe landing
 
-The game already has a per-ship speed limit (the cockpit's "speed limit" option) that its
-thruster code obeys: above the limit the thrusters brake, and they won't push the ship faster.
-The game works out every ship's thrust in one place, many times a second
-(`ThrustComponent.ComputeThrust`).
+Every height above the ground has a safe descent speed: the landing speed (15 m/s) below the
+set height (100 m), and above it the fastest descent that can still be slowed to the landing
+speed by the set height, braking at the set rate (3 m/s²): `v = sqrt(15² + 2 × 3 × (height − 100))`.
+That gives about 29 m/s at 200 m and 40 m/s at 300 m.
 
-1. Ten times a second, the ground altimeter's height reading for the ship you're flying is
-   handed to safe landing, with the ship's position and which way is down.
-2. Just before the game works out a ship's thrust, safe landing checks: is safe landing on, is
-   the reading less than half a second old, and is this ship where the reading was taken and
-   moving at the same speed (your ship, or something docked to it)? Then: is it under 100 m, or falling fast enough that it needs to start braking now
-   to be at 15 m/s by 100 m (assuming it can brake at 6 m/s²)?
-3. If so, it gives the game a 15 m/s speed limit for that one calculation. It never raises a
-   limit the ship already has. The game only brakes to a limit when inertia dampening is on,
-   so if your dampeners are off it switches dampening on for that calculation only while
-   you're faster than the limit.
+1. Ten times a second, the ground altimeter's height reading is handed to safe landing, with
+   the ship's position and which way is down (towards the planet's centre).
+2. Every game tick while you're in the cockpit (on your PC), safe landing looks at the
+   cockpit's "movement" value: which thrust keys you're pressing, in the ship's own frame, the
+   value the game uses for thrust and sends to the server. It reads the ship's velocity and
+   works out how fast you're coming down.
+3. Within a few m/s of the safe speed (4 m/s, or a fifth of the safe speed if that's more),
+   any thrust you're adding downwards is faded out, to none at the safe speed. Over the safe
+   speed, it also adds upward thrust: gently just over, fully when 4 m/s or more over.
+   Sideways, forward/back and upward keys are never reduced.
+4. The moment it isn't needed, your own value is put back exactly. If you press or release a
+   key meanwhile, that's noticed and used.
 
-Nothing is stored in the ship or your save; the limit stops the moment you switch it off, leave
-the cockpit or climb above the height. The thrust is worked out where the world runs, so this
-part works in single player and when you host.
-
-**On a server**, the server works out your thrust and doesn't have the plugin. So safe landing
-also brakes the way you would: every tick in the cockpit (on your PC), the cockpit's
-"movement" value - which thrust keys you're pressing, sent to the server - is checked. While
-you're low and at or over the limit, any key pushing you the way you're already moving is let
-go, and over the limit it thrusts against your motion (gently just over, fully when 4 m/s or
-more over). The moment you're back under the limit, your own keys are put back exactly. If
-you press or release a key meanwhile, that's noticed and used.
+Nothing is stored in the ship or your save. Because it works through the same value your keys
+set, it behaves the same in single player, when hosting and on dedicated servers, and the
+server doesn't need the plugin.
 
 **Why not a toolbar slot?** The game saves each toolbar slot into your world as "this block
 setting on that block", and runs it on the server. A slot for a setting the game doesn't have
@@ -160,9 +154,9 @@ Settings → Plugins tab instead):
 | `autolevel_strength=1.0` | 1.0 | How firmly it levels, 0.2 (gentle) to 2 (firm). |
 | `safelanding=off` | off | Safe landing on or off. |
 | `safelanding_key=Keyboard::I` | I | Safe landing's key. |
-| `safelanding_speed=15` | 15 | Top speed near the ground, 5 to 50 m/s. |
-| `safelanding_height=100` | 100 | Height above the ground it applies below, 20 to 500 m. |
-| `safelanding_lookahead=off` | off | Coming down fast, also start braking above that height, early enough to be at the top speed by then. |
+| `safelanding_speed=15` | 15 | Landing speed: the descent speed allowed below the height, 5 to 50 m/s. |
+| `safelanding_height=100` | 100 | Below this height above the ground, only the landing speed is allowed, 20 to 500 m. |
+| `safelanding_braking=3` | 3 | Higher up, it allows only descent speeds it can slow to the landing speed from at this rate, 1 to 8 m/s². |
 | `compass=on` | on | The line compass. |
 
 ## When the game updates

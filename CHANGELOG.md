@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.4.0
+
+- **Safe landing is now a descent profile.** Every height above the ground has a safe descent
+  speed: 15 m/s below 100 m, and higher up a bit faster, so you can always slow to 15 m/s by
+  100 m (about 29 m/s at 200 m, 40 m/s at 300 m). Close to that speed your down thrust is
+  eased off; over it, it thrusts up. So holding "down" from 200 m no longer builds up speed you
+  can't stop in time. It replaces the fixed "below 100 m" limit and the look-ahead switch.
+- **Only your downward speed is limited**, so flying sideways or climbing near the ground isn't
+  slowed any more.
+- **Works the same everywhere**, through your cockpit's thrust keys, in single player and on
+  servers. The old single-player method (handing the game a speed limit) is gone.
+- New setting **Safe landing braking** (1-8 m/s², 3 to start with): how quickly it lets you come
+  down from higher up.
+- Leaving the seat (or switching ship) while safe landing is easing your descent hands the
+  ship your own keys back, so it isn't left thrusting.
+- The safe landing height can now be set to any whole metre (it was shown in 1 m steps but
+  saved in 10 m steps).
+- The HUD box says **SAFE LANDING - MAX DESCENT 29 m/s** (the safe speed where you are) while
+  it's working.
+
 ## 0.3.5
 
 - **The HUD no longer shifts sideways when safe landing starts limiting.** The plugin's boxes

@@ -7,16 +7,14 @@ The log is `%APPDATA%\SpaceEngineers2\ImprovedFlightControls\ImprovedFlightContr
 |---|---|
 | `Feature "Ground altimeter (flight HUD)": ON (2 hooks)` | The ground altimeter is working. |
 | `Feature "Auto-level": ON (1 hooks)`, `"Auto-level (target-based gyro)"`, `"Auto-level (character)"` | Auto-level can work in normal steering, target-based gyro mode, and as a character. |
-| `Feature "Safe landing": ON (1 hooks)` | Safe landing can work in single player and when hosting. |
-| `Feature "Safe landing (servers)": ON (2 hooks)` | Safe landing can work on servers too. |
-| `Safe landing is braking through the cockpit's thrust input (first time this session).` | It braked from your PC (logged once). |
+| `Feature "Safe landing": ON (3 hooks)` | Safe landing can work (single player and servers). |
+| `Safe landing is easing your descent (first time this session).` | It adjusted your thrust keys (logged once). |
 | `Feature "Compass (top of screen)": ON (1 hooks)` | The compass can work. |
 | `Feature "Keys (auto-level, safe landing)": ON ...` | The keys work. |
 | `Feature "Plugin settings (Settings > Plugins tab)": ON (1 hooks)` | The Plugins tab can be added. |
 | `Plugins tab added to the Settings screen.` | The tab is there (first time the Settings screen opens). |
 | `Keys ready (auto-level O, safe landing I).` | The keys are listening. |
 | `Safe landing switched on.` / `off.` | Its key was tapped. |
-| `Safe landing is limiting speed (first time this session).` | It held the ship back (logged once). |
 | `Compass reading the heading (near a planet).` / `Compass placed at the top of the screen.` | The compass is working. |
 | `Feature "...": OFF - ...` | A game update changed something that feature needs. The rest still works. |
 | `Ground altimeter placed under the sea-level altimeter.` | The GROUND readout was added. |
@@ -66,9 +64,9 @@ screenshot and your log.
   has a `Feature "Safe landing": OFF` line saying why.
 - It needs the GROUND readout: it only works where that shows (near planets and moons, while
   piloting).
-- On a server it needs the `Feature "Safe landing (servers)": ON` line, and thrusters that can
-  push against your motion.
-- A ship with weak thrusters brakes slowly, so it can take a while to get down to the limit.
+- It needs up thrusters to brake with. A ship with weak ones brakes slowly: set
+  **Safe landing braking** lower in Settings → Plugins.
+- It only limits coming DOWN. Flying sideways or climbing fast near the ground is allowed.
 
 ## The compass isn't showing
 

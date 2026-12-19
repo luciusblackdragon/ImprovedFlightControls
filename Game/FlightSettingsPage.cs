@@ -5,7 +5,7 @@
 //   The switches, sliders and keys for this plugin, shown on the PLUGINS tab of the game's
 //   Settings screen (main menu or Escape menu), in the game's own style:
 //     Auto-level     on/off, strength, key
-//     Safe landing   on/off, top speed, height above the ground, look-ahead on/off, key
+//     Safe landing   on/off, landing speed, height above the ground, braking, key
 //     Compass        on/off
 //   Every change is saved straight away (settings.txt) and works at once.
 //   Clicking a key button waits for the next key you press (Esc cancels).
@@ -38,17 +38,17 @@ internal static class FlightSettingsPage
 
         // ---- safe landing
         page.Children.Add(PluginSettingsTab.OnOff("Safe landing",
-            "Limits your speed while you're close to the ground. Your thrusters do the braking. Works in single player and on servers.",
+            "Limits how fast you come down near the ground: slower the lower you are. Eases off your down thrust, and thrusts up if you're coming down too fast. Works in single player and on servers.",
             Settings.SafeLanding, Settings.SetSafeLanding));
-        page.Children.Add(PluginSettingsTab.Slider("Safe landing top speed (m/s)",
-            "The fastest you can go while safe landing is limiting you.",
+        page.Children.Add(PluginSettingsTab.Slider("Safe landing speed (m/s)",
+            "How fast you may come down near the ground.",
             5, 50, Settings.LandingSpeed, 0, Settings.SetLandingSpeed));
         page.Children.Add(PluginSettingsTab.Slider("Safe landing height (m)",
-            "Safe landing limits your speed below this height above the GROUND, as the plugin's ground altimeter shows it (not sea level).",
+            "Below this height above the GROUND (the plugin's ground altimeter, not sea level), you may come down only at the landing speed. Higher up, faster descents are allowed.",
             20, 500, Settings.LandingHeight, 0, Settings.SetLandingHeight));
-        page.Children.Add(PluginSettingsTab.OnOff("Safe landing look-ahead",
-            "Also starts braking above the set height when you're coming down fast, early enough to be at the top speed by the time you reach it. Below the set height it always limits, whether this is on or off.",
-            Settings.LandingLookAhead, Settings.SetLandingLookAhead));
+        page.Children.Add(PluginSettingsTab.Slider("Safe landing braking (m/s²)",
+            "How quickly it lets you come down from higher up: it allows only descent speeds it can slow to the landing speed from at this rate. Lower is gentler and slower; higher is quicker but needs stronger up thrusters.",
+            1, 8, Settings.LandingBraking, 1, Settings.SetLandingBraking));
         page.Children.Add(KeyRow("Safe landing key", "Tap to switch safe landing on or off.", Keys.Landing));
 
         // ---- compass

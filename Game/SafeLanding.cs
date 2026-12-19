@@ -1,139 +1,103 @@
 // =====================================================================================
-// Game\SafeLanding.cs - "safe landing": a top speed near the ground
+// Game\SafeLanding.cs - "safe landing": a descent speed that gets slower as you get lower
 // -------------------------------------------------------------------------------------
 // IN PLAIN ENGLISH
-//   When safe landing is switched on (I, or the settings page), the ship you're flying can't
-//   go faster than 15 m/s while it's less than 100 m above the ground (both changeable).
+//   When safe landing is switched on (I, or Settings > Plugins), every height above the
+//   ground has a safe DESCENT speed - the speed you can still slow down from, gently, before
+//   you reach the ground:
+//     below 100 m      15 m/s (the "landing speed")
+//     higher up        faster: about 29 m/s at 200 m, 40 m/s at 300 m (with the normal
+//                      braking of 3 m/s²; "braking" in the settings changes how fast)
+//   So holding "down" from 200 m gives a firm descent that slows as you get lower, instead
+//   of a big downward thruster building up speed you can't stop in time.
 //
-//   It doesn't grab the ship. The game already has a "speed limit" that its thrusters obey:
-//   above the limit they brake, and they won't push you faster. Safe landing simply gives
-//   the game that limit while you're low, so the ship's own thrusters do the braking,
-//   smoothly. If your inertia dampeners are off, it switches dampening on only while you're
-//   over the limit, or the thrusters wouldn't brake.
+//   1. While you're coming down slower than that, your keys work as normal - except that,
+//      as you get close to the safe speed, the "down" key is eased off, and at the safe
+//      speed it does nothing. (Sideways, forward and up are never touched.)
+//   2. If you're coming down FASTER than the safe speed (falling, or arriving fast from
+//      higher up), it also thrusts upwards - gently just over, fully when well over.
+//   3. As soon as you're back under it, your keys go through untouched.
+//   Only your DOWNWARD speed is limited: flying sideways or climbing near the ground isn't.
 //
-//   "Low" means below the set height above the GROUND, as the ground altimeter measures it
-//   (never sea level). It starts exactly there - unless "look-ahead" is switched on: then,
-//   coming down fast, it also starts braking higher up, early enough to be at the top speed
-//   by the set height (assuming the ship can brake at about 6 m/s²). Below the set height it
-//   always limits either way.
+//   "Height" is your height above the GROUND, from the plugin's ground altimeter (never sea
+//   level). The flight HUD shows "SAFE LANDING ON/OFF", and "SAFE LANDING - MAX DESCENT
+//   29 m/s" (the safe speed for where you are) while it's easing off or braking.
 //
-//   Only the ship YOU are flying is affected (it must be where you are AND moving like you),
-//   and only while you're flying it. The limit is on your total speed - climbing and flying
-//   sideways too - and it also applies with the cockpit's speed boost on. The flight
-//   HUD shows "SAFE LANDING ON/OFF", and "SAFE LANDING - LIMITING TO 15 m/s" while it's
-//   holding you back.
-//
-// HOW
-//   1. The ground altimeter (Game\GroundAltimeter.cs) measures your height above the ground
-//      ten times a second and hands it here, with where the ship is and which way is down.
-//   2. The game works out every ship's thrust in one place (ThrustComponent.ComputeThrust),
-//      many times a second. Just before it does, this checks: is this the ship you're flying
-//      (it's where the altimeter last measured), is the height fresh, and are you low enough?
-//      If so it hands the game a speed limit for this one calculation. Nothing is stored in
-//      the ship or in your save.
+// HOW (works the same in single player and on any server)
+//   Your cockpit tells the game which thrust keys you're pressing (a "movement" value; on a
+//   server it's sent from your PC to the server). Every game tick while you're in the
+//   cockpit, this adjusts that value the way you would by hand - letting go of "down" and
+//   pressing "up" - and puts your own value back when it's no longer needed. The ship's own
+//   thrusters do everything; nothing is stored in the ship or your save. This runs on your
+//   PC only, so the server needs nothing.
 //
 // THREADS
-//   Step 1 runs where the game updates its HUD figures; step 2 runs on the game's worker
-//   threads, so it only reads one small snapshot and a few numbers - no locks, no searching.
-//
-// ON A SERVER (works everywhere)
-//   On a dedicated or someone else's server, the ship's thrust is worked out on the server,
-//   which doesn't have the plugin. So safe landing ALSO works the way you would by hand: your
-//   cockpit tells the server which thrust keys you're pressing (a "movement" value), and
-//   while you're low and too fast, safe landing changes that value - it lets go of any key
-//   that would make you faster and "presses" thrust against your motion, harder the faster
-//   you are. As soon as you're back under the limit, your own keys go through untouched.
-//   This runs on your PC only, every game tick while you're in the cockpit.
+//   The height comes from the ground altimeter (Game\GroundAltimeter.cs) ten times a second,
+//   as one small read-only snapshot; the cockpit tick reads that snapshot and a few numbers.
 // =====================================================================================
-using System.Runtime.InteropServices;
+using System.Reflection;
 using Keen.Game2.Client.GameSystems.PlayerControl.PlayerInput.InputHandlers;
 using Keen.Game2.Simulation.WorldObjects.CubeBlocks;
+using Keen.Game2.Simulation.WorldObjects.CubeGrids;
 using Keen.Game2.Simulation.WorldObjects.Movement;
-using Keen.VRage.Core.Game.Data;
-using System.Reflection;
-using Keen.Game2.Simulation.WorldObjects.Shared.Movement;
 using Keen.VRage.Core;
-using Keen.VRage.DCS.Accessors;
+using Keen.VRage.Core.Game.Data;
 using Keen.VRage.Library.Mathematics;
 using Keen.VRage.Physics.Data;
 using SE2Core;
 
 namespace ImprovedFlightControls.Game;
 
-internal static unsafe class SafeLanding
+internal static class SafeLanding
 {
     /// <summary>The height reading is used only while this fresh (ms).</summary>
     private const long FreshMs = 500;
     /// <summary>
-    /// How close (m) a ship's centre must be to where the altimeter measured to count as "your"
-    /// ship (a big ship's centre can be far from its cockpit). It must also be moving at your
-    /// speed, so only your ship - and anything docked to it - is affected.
+    /// The "down" key fades out over this much speed (m/s) below the safe speed (or a fifth of
+    /// the safe speed, if that's more), so the descent levels off smoothly instead of jerking.
     /// </summary>
-    private const double SameShipMetres = 200;
-    /// <summary>The braking the optional look-ahead assumes (m/s²). Most ships can do better.</summary>
-    private const double AssumedBraking = 6;
-
-    private static Feature _feature = null!;
+    private const float FadeBand = 4;
 
     /// <summary>One height reading from the altimeter: never changed once made, so threads can share it.</summary>
     private sealed record Reading(Vector3D Position, Vector3 Down, float Ground, long Time, Vector3? Velocity);
     private static volatile Reading? _reading;
-    /// <summary>A ship whose speed differs from yours by more than this (m/s) isn't yours.</summary>
-    private const float SameShipSpeed = 8;
 
-    // A copy of the settings, kept in plain fields so the thrust step never takes a lock.
+    // A copy of the settings, kept in plain fields so the cockpit tick never takes a lock.
     private static volatile bool _on;
-    private static float _limit = 15, _height = 100;
-    private static bool _lookAhead;
+    private static volatile float _speed = 15, _height = 100, _braking = 3;
 
-    // The speed limit and "dampening on" handed to the game. They live in memory of their own
-    // (allocated once, never moved or freed while the game runs), because the game reads them
-    // by address. The game only reads them; only this file writes them.
-    private static SoftSpeedLimitData* _limitData;
-    private static DampeningData* _dampening;
-
-    // For the HUD: when it last held the ship back.
+    // For the HUD: until when it's holding you back, and the safe speed it's holding you to.
     private static long _limitingUntil;
-    private static bool _loggedFirst, _loggedApplied;
+    private static volatile float _shownLimit;
+
+    private static Feature _feature = null!;
+    private static FieldInfo? _observedBlock;    // CockpitInputHandlerComponent._observedBlock
 
     public static void Declare(Feature f)
     {
         _feature = f;
-        f.Prefix(typeof(ThrustComponent), "ComputeThrust", typeof(SafeLanding), nameof(ThrustPrefix));
-    }
-
-    private static Feature _clientFeature = null!;
-    private static FieldInfo? _observedBlock;    // CockpitInputHandlerComponent._observedBlock
-
-    /// <summary>The braking done from your PC, for servers (Game\Hooks.cs: "Safe landing (servers)").</summary>
-    public static void DeclareClient(Feature f)
-    {
-        _clientFeature = f;
         // Both run every tick while you're in a cockpit: the first in normal steering, the
         // second in target-based gyro mode.
         f.Postfix(typeof(CockpitInputHandlerComponent), "UpdateRotationData", typeof(SafeLanding), nameof(CockpitPostfix));
         f.Postfix(typeof(CockpitInputHandlerComponent), "ComputeReticlePositioning", typeof(SafeLanding), nameof(CockpitPostfix));
         _observedBlock = f.NeedField(typeof(CockpitInputHandlerComponent), "_observedBlock");
+        // Leaving the seat (or the cockpit switching off): put your own keys back first, so
+        // the ship isn't left with safe landing's thrust.
+        f.Prefix(typeof(CockpitInputHandlerComponent), "Deactivate", typeof(SafeLanding), nameof(DeactivatePrefix));
     }
 
     /// <summary>Called once at start-up, after the features are installed.</summary>
     public static void Init()
     {
-        if (_limitData == null)
-        {
-            _limitData = (SoftSpeedLimitData*)NativeMemory.AllocZeroed((nuint)sizeof(SoftSpeedLimitData));
-            _dampening = (DampeningData*)NativeMemory.AllocZeroed((nuint)Math.Max(1, sizeof(DampeningData)));
-        }
         Settings.Changed += ReadSettings;
         ReadSettings();
     }
 
     private static void ReadSettings()
     {
-        _limit = (float)Settings.LandingSpeed;
+        _speed = (float)Settings.LandingSpeed;
         _height = (float)Settings.LandingHeight;
-        _lookAhead = Settings.LandingLookAhead;
-        if (_limitData != null) _limitData->Speed = _limit;
+        _braking = (float)Settings.LandingBraking;
         _on = Settings.SafeLanding;
         UpdateHud();
     }
@@ -143,7 +107,7 @@ internal static unsafe class SafeLanding
     /// <summary>Tap of the safe landing key (game thread).</summary>
     public static void Toggle()
     {
-        if (!_feature.On && !_clientFeature.On)
+        if (!_feature.On)
         {
             FlightStatus.Flash("SAFE LANDING UNAVAILABLE (see log)");
             return;
@@ -159,6 +123,7 @@ internal static unsafe class SafeLanding
         if (!float.IsFinite(ground)) { _reading = null; return; }
         long now = Environment.TickCount64;
         // Your ship's velocity, from where it was at the last reading (if that was recent).
+        // Only used if the ship's own velocity can't be read.
         Vector3? velocity = null;
         if (_reading is { } prev && now - prev.Time is > 40 and < 500)
         {
@@ -171,70 +136,37 @@ internal static unsafe class SafeLanding
     /// <summary>Ten times a second, from the HUD: the line it should show.</summary>
     public static void UpdateHud()
     {
-        if (!_feature.On && !_clientFeature.On) { FlightStatus.Landing = null; return; }
+        if (!_feature.On) { FlightStatus.Landing = null; return; }
         FlightStatus.Landing = !_on ? "SAFE LANDING OFF"
-            : Environment.TickCount64 < Interlocked.Read(ref _limitingUntil) ? $"SAFE LANDING - LIMITING TO {_limit:0} m/s"
+            : Environment.TickCount64 < Interlocked.Read(ref _limitingUntil) ? $"SAFE LANDING - MAX DESCENT {_shownLimit:0} m/s"
             : "SAFE LANDING ON";
     }
 
     /// <summary>
-    /// Runs just before the game works out one ship's thrust. Only ever ADDS a speed limit
-    /// (never raises one the ship already has) for this one calculation.
+    /// The safe descent speed at this height above the ground (m/s): the landing speed below
+    /// the set height, and above it the fastest descent that can still be slowed to the
+    /// landing speed by the set height, braking at the set rate (v² = v₀² + 2·a·d).
     /// </summary>
-    private static void ThrustPrefix(in WorldTransform worldTransform, in RigidBodyData rigidBodyData,
-        ref Optional<SoftSpeedLimitData> speedLimit, ref Optional<DampeningData> dampeningData)
+    public static float SafeDescent(float ground, float speed, float height, float braking)
     {
-        if (!_on || _limitData == null || _reading is not { } r)
-            return;
-        long now = Environment.TickCount64;
-        if (now - r.Time > FreshMs)
-            return;
-        // Is this the ship you're flying? (It's where the altimeter just measured.)
-        var d = worldTransform.Position - r.Position;
-        if (d.X * d.X + d.Y * d.Y + d.Z * d.Z > SameShipMetres * SameShipMetres)
-            return;
-
-        Vector3 v = rigidBodyData.LinearVelocity;
-        // ...and moving like your ship? (So another ship flying or parked near you isn't slowed.)
-        if (r.Velocity is not { } yours || (v - yours).LengthSquared() > SameShipSpeed * SameShipSpeed)
-            return;
-        float limit = _limit;
-        // Only below the set height above the GROUND (the ground altimeter's reading, not sea level).
-        if (r.Ground > StartHeight(v, r.Down, limit))
-            return;
-
-        if (!speedLimit.HasValue || speedLimit.Value.Speed > limit)
-            speedLimit = _limitData;
-        if (!_loggedApplied)
-        {
-            // Where the ship's thrust is worked out on this PC (single player, hosting, or the
-            // game predicting your own ship), so the limit is handed over here.
-            _loggedApplied = true;
-            Log.Write($"Safe landing handed the game a {_limitData->Speed:0.#} m/s limit on this PC (first time this session; {r.Ground:0} m above the ground, speed {v.Length():0.#} m/s).");
-        }
-        bool over = v.LengthSquared() > limit * limit;
-        if (over && !dampeningData.HasValue)
-            dampeningData = _dampening;                 // the game only brakes to a limit with dampening on
-        if (over)
-        {
-            Interlocked.Exchange(ref _limitingUntil, now + 400);
-            if (!_loggedFirst) { _loggedFirst = true; Log.Write("Safe landing is limiting speed (first time this session)."); }
-        }
+        float above = Math.Max(0, ground - height);
+        return MathF.Sqrt(speed * speed + 2 * braking * above);
     }
 
-    // ---------------------------------------------------------------- braking from your PC
+    // ---------------------------------------------------------------- the cockpit tick
 
     // The movement value as YOU last set it with your keys, and what safe landing last wrote
     // instead. If the game's value differs from what we wrote, you pressed or released a key.
     private static Vector3 _player;
     private static Vector3? _written;
-    private static object? _writtenFor;
+    private static CubeGridComponent? _writtenFor;
+    private static bool _logged;
 
     /// <summary>
-    /// Every tick in the cockpit (your PC): while you're low and too fast, adjusts the movement
-    /// value the cockpit sends to the server; otherwise puts your own keys back.
+    /// Every tick in the cockpit (your PC): while you'd come down too fast, adjusts the movement
+    /// value the cockpit hands the game (and the server); otherwise puts your own keys back.
     /// </summary>
-    private static void CockpitPostfix(CockpitInputHandlerComponent __instance) => _clientFeature.Run(() =>
+    private static void CockpitPostfix(CockpitInputHandlerComponent __instance) => _feature.Run(() =>
     {
         if (_observedBlock!.GetValue(__instance) is not CubeBlockComponent block || block.Grid is not { } grid)
             return;
@@ -242,76 +174,93 @@ internal static unsafe class SafeLanding
         if (!data.TryGet<ControlData>(out var control))
             return;
 
-        // Whose value is it? If it isn't what we wrote (or it's a different ship), it's yours.
-        if (_written is not { } w || !ReferenceEquals(_writtenFor, grid) || control.Movement != w)
+        // Flying a different ship now? Give the last one its own keys back first.
+        if (_written != null && !ReferenceEquals(_writtenFor, grid))
+            Restore();
+        // Whose value is it? If it isn't (close to) what we wrote, it's yours.
+        if (_written is not { } w || !Near(control.Movement, w))
         {
             _player = control.Movement;
             _written = null;
         }
 
-        Vector3? want = Brake(data.GetWorldTransform(), _player);
+        // The ship's own velocity if the game has it here; otherwise the altimeter's estimate.
+        Vector3? velocity = data.TryGet<RigidBodyData>(out var body) ? body.LinearVelocity : null;
+        Vector3? want = Adjust(data.GetWorldTransform(), velocity, _player);
         if (want is not { } m)
         {
             if (_written != null)
-            {
-                data.Set(new ControlData { Movement = _player, Rotation = control.Rotation });   // your keys, untouched
-                _written = null;
-            }
+                Restore();                                 // your keys, untouched
             return;
         }
-        // The HUD says LIMITING for as long as it's braking (not only when the value changes).
+        // The HUD says MAX DESCENT for as long as it's holding you back.
         Interlocked.Exchange(ref _limitingUntil, Environment.TickCount64 + 400);
-        if (_written is { } prev && prev == m)
+        if (_written is { } prev && Near(prev, m))
             return;
         data.Set(new ControlData { Movement = m, Rotation = control.Rotation });
         _written = m;
         _writtenFor = grid;
-        if (!_loggedClient) { _loggedClient = true; Log.Write("Safe landing is braking through the cockpit's thrust input (first time this session)."); }
+        if (!_logged) { _logged = true; Log.Write("Safe landing is easing your descent (first time this session)."); }
     });
 
-    private static bool _loggedClient;
+    private static bool Near(Vector3 a, Vector3 b) => (a - b).LengthSquared() < 1e-6f;
 
-    /// <summary>
-    /// The movement value to send instead of yours, or null to leave yours alone. Values are
-    /// thrust per direction in the ship's own frame, -1..1 (1 = full thrust that way).
-    /// </summary>
-    /// <summary>
-    /// The height above the ground where limiting starts: the set height, or with look-ahead on
-    /// and coming down faster than the limit, higher - early enough to slow to the limit by the
-    /// set height, braking at about 6 m/s².
-    /// </summary>
-    private static float StartHeight(Vector3 velocity, Vector3 down, float limit)
+    /// <summary>Puts your own movement value back on the ship safe landing last adjusted.</summary>
+    private static void Restore()
     {
-        if (!_lookAhead)
-            return _height;
-        float downSpeed = Vector3.Dot(velocity, down);
-        return downSpeed > limit ? _height + (float)((downSpeed * downSpeed - limit * limit) / (2 * AssumedBraking)) : _height;
+        var grid = _writtenFor;
+        _written = null;
+        _writtenFor = null;
+        if (grid?.Entity.Data is { } data && data.TryGet<ControlData>(out var control))
+            data.Set(new ControlData { Movement = _player, Rotation = control.Rotation });
     }
 
-    private static Vector3? Brake(WorldTransform ship, Vector3 player)
+    /// <summary>Just before the cockpit stops handling your keys (leaving the seat, and so on).</summary>
+    private static void DeactivatePrefix() => _feature.Run(() =>
     {
-        if (!_on || _reading is not { } r || r.Velocity is not { } v)
+        if (_written != null)
+            Restore();
+    });
+
+    /// <summary>
+    /// The movement value to use instead of yours, or null to leave yours alone. Values are
+    /// thrust per direction in the ship's own frame, -1..1 (1 = full thrust that way).
+    /// </summary>
+    private static Vector3? Adjust(WorldTransform ship, Vector3? shipVelocity, Vector3 player)
+    {
+        if (!_on || _reading is not { } r)
             return null;
         if (Environment.TickCount64 - r.Time > FreshMs)
             return null;
-        float limit = _limit;
-        if (r.Ground > StartHeight(v, r.Down, limit))
-            return null;                                   // above the set height off the ground
+        // The ship's own velocity, unless it's missing or far from what the altimeter measured
+        // (the copy on your PC might not be kept up to date on some servers).
+        Vector3? best = shipVelocity is { } sv && (r.Velocity is not { } rv || (sv - rv).LengthSquared() < 5 * 5) ? sv : r.Velocity;
+        if (best is not { } v || r.Down == default)
+            return null;
 
-        float speed = v.Length();
-        if (speed < limit - 1 || speed < 0.1f)
-            return null;                                   // comfortably under: your keys as they are
-        Vector3 dir = Keen.VRage.Core.WorldTransform.TransformDirectionInv(v / speed, ship);   // your motion, in the ship's frame
+        float limit = SafeDescent(r.Ground, _speed, _height, _braking);
+        float descent = Vector3.Dot(v, r.Down);              // how fast you're coming down (m/s)
+        float fade = Math.Max(FadeBand, limit * 0.2f);
+        if (descent < limit - fade)
+            return null;                                     // comfortably slow: your keys as they are
+        _shownLimit = limit;
 
-        // Let go of any key pushing you the way you're already going...
+        // "Down" (towards the planet), in the ship's own frame.
+        Vector3 down = Keen.VRage.Core.WorldTransform.TransformDirectionInv(r.Down, ship);
         Vector3 m = player;
-        float along = Vector3.Dot(m, dir);
-        if (along > 0)
-            m -= dir * along;
-        // ...and, over the limit, thrust against the motion: gently just over, fully when well over.
-        float over = speed - limit;
+
+        // 1. Ease off any thrust you're adding downwards: all of it at the safe speed.
+        float pushingDown = Vector3.Dot(m, down);
+        if (pushingDown > 0)
+        {
+            float keep = Math.Clamp((limit - descent) / fade, 0f, 1f);
+            m -= down * (pushingDown * (1 - keep));
+        }
+        // 2. Too fast: thrust upwards - gently just over the safe speed, fully when well over.
+        float over = descent - limit;
         if (over > 0)
-            m -= dir * Math.Clamp(over / 4f, 0.2f, 1f);
+            m -= down * Math.Clamp(over / 4f, 0.2f, 1f);
+
         m = new Vector3(Math.Clamp(m.X, -1f, 1f), Math.Clamp(m.Y, -1f, 1f), Math.Clamp(m.Z, -1f, 1f));
         return m == player ? null : m;
     }

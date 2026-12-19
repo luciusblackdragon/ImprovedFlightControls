@@ -6,7 +6,7 @@
 |---|---|
 | Your height above the ground beneath you | For the ground altimeter. |
 | The orientation, gravity and turn rate of the ship you're piloting | For auto-level. |
-| The position and speed of the ship you're flying | For safe landing (is it low and too fast?). |
+| The position and speed of the ship you're flying | For safe landing (is it coming down too fast for its height?). |
 | Which way the camera is pointing, and where you are on the planet | For the compass. |
 | The keyboard (only whether the plugin's two keys, or a new one while you're changing a key, are pressed) | For the keys. |
 
@@ -16,9 +16,9 @@ It reads these from the game's memory on your PC. Nothing is stored apart from t
 
 - Only while auto-level is on: it adds a levelling turn to the same "how fast to turn" value
   your cockpit (or jetpack) sends, exactly as if you were steering a little yourself.
-- Only while safe landing is on and your ship is low and too fast: it gives the game's thrust
-  calculation a speed limit (and dampening, if yours is off) for that moment. Nothing is
-  stored in the ship or the save.
+- Only while safe landing is on and you'd come down too fast: it eases off your "down" thrust
+  key and presses "up", in the same value your cockpit's keys set. Nothing is stored in the
+  ship or the save.
 - It adds a **Plugins** tab to the game's Settings screen and its own readouts to the screen.
 
 Nothing else in the game is changed. Game files, saves and content are never touched. The

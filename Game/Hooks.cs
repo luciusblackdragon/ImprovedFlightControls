@@ -12,9 +12,8 @@
 //     Auto-level         keeps the ship level in gravity, normal steering (Game\AutoLevel.cs)
 //     Auto-level (target-based gyro)   the same, in the cockpit's target-based gyro mode
 //     Auto-level (character)           the same, flying as a character with the jetpack
-//     Safe landing       top speed near the ground (Game\SafeLanding.cs), worked out where
-//                        the world runs (single player, hosting)
-//     Safe landing (servers)   the same through the cockpit's thrust input, from your PC
+//     Safe landing       a safe descent speed for every height above the ground, through
+//                        the cockpit's thrust input, from your PC (Game\SafeLanding.cs)
 //     Compass            line compass across the top of the screen (Game\Compass.cs)
 //     Keys               tap to switch, hold to change the key (Game\Keys.cs)
 //     Plugin settings    a Plugins tab in the game's Settings screen with this plugin's settings
@@ -28,7 +27,7 @@ namespace ImprovedFlightControls.Game;
 internal static class Hooks
 {
     public static Feature Ground = null!, Level = null!, LevelTarget = null!, LevelCharacter = null!,
-        Landing = null!, LandingClient = null!, CompassFeature = null!, KeysFeature = null!, Menu = null!;
+        Landing = null!, CompassFeature = null!, KeysFeature = null!, Menu = null!;
 
     public static void Declare()
     {
@@ -38,8 +37,6 @@ internal static class Hooks
         LevelCharacter = Feature.Define("Auto-level (character)", AutoLevel.DeclareCharacter, Level);
         // Safe landing needs the ground altimeter's height readings.
         Landing = Feature.Define("Safe landing", SafeLanding.Declare, Ground);
-        // The same, done through the cockpit's thrust input, so it works on servers too.
-        LandingClient = Feature.Define("Safe landing (servers)", SafeLanding.DeclareClient, Ground);
         CompassFeature = Feature.Define("Compass (top of screen)", Compass.Declare);
         KeysFeature = Feature.Define("Keys (auto-level, safe landing)", Keys.Declare);
         Menu = Feature.Define("Plugin settings (Settings > Plugins tab)", PluginSettingsTab.Declare);
@@ -48,7 +45,7 @@ internal static class Hooks
     /// <summary>Once, right after the features are installed.</summary>
     public static void Init()
     {
-        if (Landing.On || LandingClient.On) SafeLanding.Init();
+        if (Landing.On) SafeLanding.Init();
         if (Menu.On) FlightSettingsPage.Register();
     }
 
