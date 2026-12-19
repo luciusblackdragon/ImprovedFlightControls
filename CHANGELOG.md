@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.3
+
+- **Safe landing is smoother on ships with strong thrusters.** Such a ship gained speed faster
+  than the plugin's readings arrived, shot past the safe speed, got braked hard, and did it
+  again. Now the down key is eased off over a much wider range of speed, the speed is predicted
+  a quarter of a second ahead, and the braking is softer.
+
 ## 0.5.2
 
 - **Safe landing holds a steady descent** instead of slowing down, speeding up and slowing

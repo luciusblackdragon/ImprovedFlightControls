@@ -58,26 +58,34 @@ internal static class SafeLanding
     /// <summary>The height reading is used only while this fresh (ms).</summary>
     private const long FreshMs = 500;
     /// <summary>
-    /// The "down" key fades out over this much speed (m/s) below the safe speed (or a quarter
-    /// of the safe speed, if that's more), so the descent levels off smoothly instead of jerking.
+    /// The "down" key fades out over this much speed (m/s) below the safe speed (or 60% of the
+    /// safe speed, if that's more): full key at that much under, none at the safe speed. Wide
+    /// on purpose - a ship with strong thrusters gains speed faster than readings arrive, and
+    /// with a narrow band it shot past the safe speed, braked hard, and did it again.
     /// </summary>
-    private const float FadeBand = 1.5f;
+    private const float FadeBand = 3f;
+    /// <summary>
+    /// How far ahead (seconds) the speed is predicted from how fast it's changing: about the
+    /// delay between a reading being taken and the thrust taking effect (readings come ten
+    /// times a second, and on a server the keys take a moment to arrive).
+    /// </summary>
+    private const float Lead = 0.25f;
     /// <summary>
     /// The altimeter measures from the cockpit, which sits a little above the ship's feet: this
     /// much height (m) counts as "on the ground" already.
     /// </summary>
     private const float Clearance = 3;
     /// <summary>Thrust (0..1) per m/s over the safe speed, straight away.</summary>
-    private const float NowGain = 0.35f;
+    private const float NowGain = 0.2f;
     /// <summary>Thrust (0..1) the "hold" part gains per second for each m/s over the safe speed.</summary>
-    private const float HoldGain = 0.6f;
+    private const float HoldGain = 0.35f;
 
     // The steady "hold" thrust worked out so far (0..1), and when it was last updated.
     private static float _hold;
     private static long _lastAdjust;
 
     /// <summary>One height reading from the altimeter: never changed once made, so threads can share it.</summary>
-    private sealed record Reading(Vector3D Position, Vector3 Down, float Ground, long Time, Vector3? Velocity, Vector3? HudVelocity);
+    private sealed record Reading(Vector3D Position, Vector3 Down, float Ground, long Time, Vector3? Velocity, Vector3? HudVelocity, Vector3 Acceleration);
     private static volatile Reading? _reading;
 
     // A copy of the settings, kept in plain fields so the cockpit tick never takes a lock.
@@ -146,12 +154,21 @@ internal static class SafeLanding
         // Your ship's velocity, from where it was at the last reading (if that was recent).
         // Only used if the ship's own velocity can't be read.
         Vector3? velocity = null;
+        Vector3 acceleration = default;
         if (_reading is { } prev && now - prev.Time is > 40 and < 500)
         {
             var moved = position - prev.Position;
             velocity = (Vector3)(moved * (1000.0 / (now - prev.Time)));
+            // How fast the velocity is changing (m/s²), smoothed with the last value so one
+            // jumpy reading doesn't count for much, and kept within what a ship can do.
+            if (prev.Velocity is { } before)
+            {
+                Vector3 fresh = (velocity.Value - before) * (1000f / (now - prev.Time));
+                if (fresh.LengthSquared() < 40 * 40)
+                    acceleration = prev.Acceleration * 0.5f + fresh * 0.5f;
+            }
         }
-        _reading = new Reading(position, down, ground, now, velocity, hudVelocity);
+        _reading = new Reading(position, down, ground, now, velocity, hudVelocity, acceleration);
     }
 
     /// <summary>
@@ -268,7 +285,7 @@ internal static class SafeLanding
         long now = Environment.TickCount64;
         if (now < _nextDiagnose || r.Ground > 400 || descent < 2)
             return;                                 // only while you're actually coming down
-        _nextDiagnose = now + 1000;
+        _nextDiagnose = now + 300;      // about three lines a second
         const float Mph = (float)Settings.MphPerMs;
         static string D(Vector3? v, Vector3 down) => v is { } x ? $"{Vector3.Dot(x, down) * Mph:0} down / {x.Length() * Mph:0} total" : "none";
         Log.Write($"Safe landing: {r.Ground:0} m up, safe {SafeDescent(r.Ground, _touchdown, _braking) * Mph:0} mph, coming down {descent * Mph:0} mph "
@@ -312,11 +329,14 @@ internal static class SafeLanding
         // last two readings (the truth, a tenth of a second old). If that isn't there yet, the
         // ship's physics on your PC, or the one behind the game's speedometer. (On a server the
         // ship's physics on your PC can lag or stick, so it isn't the first choice.)
-        if ((r.Velocity ?? r.HudVelocity ?? shipVelocity) is not { } v || !float.IsFinite(v.X))
+        if ((r.Velocity ?? r.HudVelocity ?? shipVelocity) is not { } measured || !float.IsFinite(measured.X))
             return null;
-        float total = v.Length();                       // what your speedometer shows
+        Diagnose(r, shipVelocity, Vector3.Dot(measured, r.Down), player);
+        // Where the velocity will be a moment from now, from how fast it's changing: by the time
+        // a change of thrust takes effect, that's the speed it has to deal with.
+        Vector3 v = measured + r.Acceleration * Lead;
+        float total = v.Length();                       // what your speedometer will show
         float descent = Vector3.Dot(v, r.Down);         // the straight-down part of it
-        Diagnose(r, shipVelocity, descent, player);
 
         // WHAT is limited. Coming down steeply (a tilted ship slides down along its own "down"),
         // it's your whole speed - the number on the speedometer - and braking pushes against
@@ -333,7 +353,7 @@ internal static class SafeLanding
         }
 
         float limit = SafeDescent(r.Ground, _touchdown, _braking);
-        float fade = Math.Max(FadeBand, limit * 0.25f);
+        float fade = Math.Max(FadeBand, limit * 0.6f);
         // Time since the last tick here (for the steady "hold" thrust below).
         long nowTicks = System.Diagnostics.Stopwatch.GetTimestamp();
         float dt = Math.Clamp((float)((nowTicks - _lastAdjust) / (double)System.Diagnostics.Stopwatch.Frequency), 0f, 0.1f);
