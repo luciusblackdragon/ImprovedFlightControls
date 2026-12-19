@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.4
+
+- **Safe landing is now calm instead of twitchy.** On a server the ship's speed, as your PC sees
+  it, jumps about from reading to reading, and the plugin was reacting to every jump - full
+  thrust, none, full again - which made the ship slow down and surge. It now smooths the speed
+  over about half a second, changes thrust only gradually, and while you hold "down" it feeds
+  the down thrust in itself (never more than you asked for) rather than handing your key back
+  and forth.
+
 ## 0.5.3
 
 - **Safe landing is smoother on ships with strong thrusters.** Such a ship gained speed faster

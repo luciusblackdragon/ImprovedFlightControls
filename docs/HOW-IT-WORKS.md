@@ -106,17 +106,16 @@ per second.
    direction it works against is the way you're moving; nearly level, it's only the downward
    part; in between, a smooth blend. (A tilted ship holding "down" slides along its own
    "down", so without this the speedometer would read well above the limit.)
-   The speed used is the one predicted a quarter of a second ahead, from how fast it's
-   changing (readings come ten times a second and the keys take a moment to reach a server).
-   Below the safe speed (from 3 m/s under it, or 60% of it if that's more), the keys pushing
-   you that way are faded out steadily, to nothing at the safe speed. It also
-   thrusts the other way with a steady amount, in two parts: one that follows how far over or
-   under the safe speed you are right now, and a "hold" part that builds up while you're over
-   and eases off while you're under, until it's just what this ship needs to stay at the safe
-   speed (whatever its weight, thrusters or dampener setting). That avoids braking fully,
-   letting go, and braking again.
-   Keys pushing across that direction are never reduced. The velocity used is worked out
-   from how far the ship actually moved between altimeter readings.
+   The speed is smoothed over about half a second, because on a server the ship's speed as
+   seen from your PC jumps about from reading to reading. The safe speed is read for where
+   you'll be about half a second from now. The thrust along that direction then has two
+   parts: one that follows how far over or under the safe speed you are, and a "hold" part
+   that builds up slowly while you're over and eases off while you're under, until it's what
+   this ship needs to stay at the safe speed (whatever its weight, thrusters or dampener
+   setting). It only ever changes gradually. While you hold "down", safe landing takes over
+   that part of your keys and feeds the down thrust in itself, never more than you asked for;
+   keys pushing across that direction are left alone. Let go of "down" and its down thrust
+   stops at once.
 4. The moment it isn't needed, your own value is put back exactly. If you press or release a
    key meanwhile, that's noticed and used.
 
