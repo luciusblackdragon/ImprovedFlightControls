@@ -3,7 +3,7 @@
 // -------------------------------------------------------------------------------------
 // IN PLAIN ENGLISH
 //   When auto-level is on and you're piloting a ship (or flying as a character with the
-//   jetpack) in gravity, it keeps the wings level:
+//   jetpack) in gravity - a planet's, or a station's gravity generators - it keeps the wings level:
 //   it takes out any ROLL, so the cockpit is never tipped to one side. Where the nose points -
 //   up, down, left, right (pitch and yaw) - is left completely to you.
 //
@@ -43,6 +43,7 @@ using Keen.Game2.Simulation.WorldObjects.Movement;
 using Keen.VRage.Core;
 using Keen.VRage.Core.Game.Data;
 using Keen.VRage.Core.Game.GameSystems.Gravity;
+using Keen.VRage.DCS.Components;
 using Keen.VRage.Library.Mathematics;
 using SE2Core;
 
@@ -178,12 +179,29 @@ internal static class AutoLevel
             return null;
         }
 
-        if (!grid.Entity.Data.TryGet<GravityEffectData>(out var gravity) || gravity.GravitySum.Length() < MinGravity)
+        // The cockpit's spot in the world: where a station's gravity is measured, if it comes to that.
+        WorldTransform gridTransform = grid.Entity.Data.GetWorldTransform();
+        Vector3D seat = WorldTransform.Transform((Vector3D)block.Data.GetRelativeTransform().Position, gridTransform);
+        if (Gravity(grid.Entity, seat) is not Vector3 down)
         {
             _waiting = "no gravity here";
             return null;
         }
-        return (block, grid, Vector3.Normalize(-gravity.GravitySum));
+        return (block, grid, -down);
+    }
+
+    /// <summary>
+    /// Which way is down for this ship or character, as a direction; null if there is no
+    /// gravity to speak of. A planet's gravity (the game's own reading) comes first. Where
+    /// that is too weak, a station's gravity generators are counted too: the game doesn't
+    /// let them pull on ships or jetpack flight, but their "down" is still the one to level to.
+    /// </summary>
+    private static Vector3? Gravity(Entity entity, Vector3D position)
+    {
+        Vector3 pull = entity.Data.TryGet<GravityEffectData>(out var gravity) ? gravity.GravitySum : Vector3.Zero;
+        if (pull.Length() < MinGravity)
+            pull += StationGravity.At(entity.Scene, position);
+        return pull.IsValid() && pull.Length() >= MinGravity ? Vector3.Normalize(pull) : null;
     }
 
     /// <summary>Notes that auto-level just turned the ship (clears the "why not" reason).</summary>
@@ -368,15 +386,16 @@ internal static class AutoLevel
             _charWrote = false;                       // the game has sent your own roll
             return;
         }
-        if (!me.Data.TryGet<GravityEffectData>(out var gravity) || gravity.GravitySum.Length() < MinGravity)
+        WorldTransform where = me.Data.GetWorldTransform();
+        if (Gravity(me, where.Position) is not Vector3 down)
         {
             _waiting = "no gravity here";
             Release();
             return;
         }
 
-        Quaternion body = me.Data.GetWorldTransform().Orientation;
-        if (RollError(body.GetForward(), body.GetUp(), Vector3.Normalize(-gravity.GravitySum)) is not float angle)
+        Quaternion body = where.Orientation;
+        if (RollError(body.GetForward(), body.GetUp(), -down) is not float angle)
         {
             _waiting = "nose straight up or down";
             Release();

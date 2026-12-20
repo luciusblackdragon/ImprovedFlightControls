@@ -41,6 +41,7 @@ or "after" hook that returns nothing.
 | Auto-level | | 1 |
 | Auto-level (target-based gyro) | Auto-level | 1 |
 | Auto-level (character) | Auto-level | 1 |
+| Auto-level in station gravity | | 2 |
 | Safe landing | Ground altimeter | 5 |
 | Compass (top of screen) | | 1 |
 | Keys (auto-level, safe landing) | | 0 (it listens to the keyboard instead) |
@@ -54,6 +55,7 @@ or "after" hook that returns nothing.
 | `Game/Hooks.cs` | The list of features and what each depends on. |
 | `Game/GroundAltimeter.cs` | Measures the height above the ground; adds the SEA LEVEL label and the GROUND, auto-level and safe landing boxes to the flight HUD. |
 | `Game/AutoLevel.cs` | Keeps the ship (or your jetpacking character) wings-level. |
+| `Game/StationGravity.cs` | Works out what a station's gravity generators pull with at a spot, for auto-level. |
 | `Game/SafeLanding.cs` | Safe landing: a safe descent speed for every height. |
 | `Game/Compass.cs` | The compass strip. |
 | `Game/SpeedUnits.cs` | Writes speeds in your speedometer's unit with the game's own converter. |
@@ -115,6 +117,28 @@ up or down there is no meaningful "level", so it waits.
 It acts only while auto-level is on, you are not rolling yourself (it waits 80 ms after you let
 go of roll, to bridge a frame with no input), and gravity is at least 0.5 m/s squared. Whether it
 is on is **not** saved: it starts off every game.
+
+### Which gravity
+
+*File: `Game/StationGravity.cs`. Hooks: `GravityGeneratorComponent.CreateEffectAreaTrigger`,
+`GravityGeneratorComponent.OnStoppedWorking` (both after).*
+
+First the game's own reading for the ship or character (`GravityEffectData`). That holds a
+planet's or moon's gravity. It does **not** hold a station's: in the game's content files,
+gravity generator blocks produce a kind of gravity that only a walking character is affected
+by, so a ship or a jetpacking character beside a station reads zero.
+
+So when the game's reading is below 0.5 m/s squared, the plugin adds what the generator blocks
+would pull with at the cockpit (or the character). The two hooks tell it when a generator
+starts and stops working, and it keeps a list of the working ones. For each one in your world
+it checks that the spot is inside the generator's range, using the same shape the game uses (a
+ball for a spherical generator, otherwise a box, both of the generator's set range and lined up
+with the block), then asks the game's own `GetGravityAtPoint` for the pull there. The pulls
+are added up, and "down" is the direction of the total.
+
+This only reads. It does not make the generators pull on your ship, and it changes nothing
+about how anything moves. If this feature is off, auto-level works on planets as before. The
+first time it finds any working generator it writes one line to the log with how many it sees.
 
 ### Normal ship steering
 

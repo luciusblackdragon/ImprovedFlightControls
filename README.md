@@ -8,7 +8,7 @@ What you get:
 | Feature | What you see and do |
 |---|---|
 | **Ground altimeter** | The game's altimeter shows your height above sea level. This adds an amber **GROUND** readout under it with your height above the real ground, and a small **SEA LEVEL** label so the two cannot be mixed up. |
-| **Auto-level** | Tap **O** and the game keeps your ship (or you, on a jetpack) wings-level in gravity. You still control pitch and turning. |
+| **Auto-level** | Tap **O** and the game keeps your ship (or you, on a jetpack) wings-level in gravity, a planet's or a station's. You still control pitch and turning. |
 | **Safe landing** | Tap **I** and you cannot come down faster than is safe for your height. Only your **vertical (downward) speed** is limited; forward and sideways speed never is. It gets slower the lower you are, down to a gentle touchdown. Your own thrusters do the braking. |
 | **Compass** | A strip across the top of the screen near a planet or moon shows which way you are looking (N, NE, E ... and the exact heading). |
 | **Plugin settings** | A **Plugins** tab in the game's own **Settings** screen, with every switch, slider and key of this plugin. |
@@ -111,7 +111,8 @@ of metres off on hills. It measures from your cockpit, so a landed ship shows a 
 Auto-level keeps you **wings-level**: it removes roll. Pitch (nose up and down) and yaw (turning
 left and right) are always yours.
 
-1. Sit in a cockpit, or fly as a character with the jetpack, where there is gravity.
+1. Sit in a cockpit, or fly as a character with the jetpack, where there is gravity: near a
+   planet or moon, or inside the range of a station's gravity generators.
 2. Tap **O**. A green **AUTO-LEVEL ON** box appears under the GROUND readout.
 3. The ship rolls back upright and stays there.
 4. Roll yourself whenever you like. It lets go while you roll and, like a rubber band, rolls
@@ -122,6 +123,12 @@ If the box says **AUTO-LEVEL ON - (reason)**, it is on but cannot steer right no
 ship or jetpack", "no gravity here" or "nose straight up or down" (with the nose nearly vertical
 there is no "level"). It works in both of the game's steering modes (normal and target-based
 gyro) and as a character with the jetpack.
+
+**At a station.** The game's gravity generator blocks pull only on a character who is walking,
+not on ships or jetpack flight. Auto-level still works out which way the station's gravity
+points where you are, and levels you to that, so you arrive the right way up for its floors. A
+planet's gravity comes first: the station's is only used where the planet's is too weak to
+count. Nothing about how your ship flies or falls is changed.
 
 ### Safe landing
 
@@ -156,7 +163,8 @@ control panel, Escape menu ...) and while the game's HUD is hidden. Switch it of
   thrusters. A ship with weak ones can still arrive faster than the safe speed; it then brakes
   as hard as it can.
 - Safe landing measures from the cockpit. A tall ship's lowest point is nearer the ground.
-- Auto-level only turns as fast as the ship's gyroscopes allow; in space it does nothing.
+- Auto-level only turns as fast as the ship's gyroscopes allow; in space, away from any
+  gravity generator, it does nothing.
 - The compass follows the camera, so in third person it shows where the camera looks.
 - Keys can be keyboard keys. Mouse buttons can be written into `settings.txt` by hand, but the
   "press the new key" step only accepts the keyboard.

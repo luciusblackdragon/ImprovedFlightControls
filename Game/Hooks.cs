@@ -12,6 +12,8 @@
 //     Auto-level         keeps the ship level in gravity, normal steering (Game\AutoLevel.cs)
 //     Auto-level (target-based gyro)   the same, in the cockpit's target-based gyro mode
 //     Auto-level (character)           the same, flying as a character with the jetpack
+//     Auto-level in station gravity    lets auto-level use a station's gravity generator
+//                        blocks, which the game doesn't apply to ships (Game\StationGravity.cs)
 //     Safe landing       a safe descent speed for every height above the ground, through
 //                        the cockpit's thrust input, from your PC (Game\SafeLanding.cs)
 //     Compass            line compass across the top of the screen (Game\Compass.cs)
@@ -27,7 +29,7 @@ namespace ImprovedFlightControls.Game;
 internal static class Hooks
 {
     public static Feature Ground = null!, Level = null!, LevelTarget = null!, LevelCharacter = null!,
-        Landing = null!, CompassFeature = null!, KeysFeature = null!, Menu = null!;
+        Landing = null!, Station = null!, CompassFeature = null!, KeysFeature = null!, Menu = null!;
 
     public static void Declare()
     {
@@ -35,6 +37,8 @@ internal static class Hooks
         Level = Feature.Define("Auto-level", AutoLevel.Declare);
         LevelTarget = Feature.Define("Auto-level (target-based gyro)", AutoLevel.DeclareTarget, Level);
         LevelCharacter = Feature.Define("Auto-level (character)", AutoLevel.DeclareCharacter, Level);
+        // On its own, so if it ever breaks, auto-level still works on planets.
+        Station = Feature.Define("Auto-level in station gravity", StationGravity.Declare);
         // Safe landing needs the ground altimeter's height readings.
         Landing = Feature.Define("Safe landing", SafeLanding.Declare, Ground);
         CompassFeature = Feature.Define("Compass (top of screen)", Compass.Declare);

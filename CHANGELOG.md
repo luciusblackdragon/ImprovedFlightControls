@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.6.1
+
+- **Auto-level now works at stations.** Coming in to a station with gravity, auto-level used to
+  say "no gravity here" and do nothing. The game's gravity generator blocks only pull on a
+  walking character, not on ships or jetpack flight, so the ship really did read zero. Auto-level
+  now works out which way the station's gravity points where you are and levels you to that.
+  A planet's gravity still comes first; nothing about how your ship flies or falls is changed.
+
 ## 0.6.0
 
 - **Safe landing now limits your vertical (downward) speed only.** Before, in a steep descent
