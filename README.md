@@ -9,7 +9,7 @@ What you get:
 |---|---|
 | **Ground altimeter** | The game's altimeter shows your height above sea level. This adds an amber **GROUND** readout under it with your height above the real ground, and a small **SEA LEVEL** label so the two cannot be mixed up. |
 | **Auto-level** | Tap **O** and the game keeps your ship (or you, on a jetpack) wings-level in gravity. You still control pitch and turning. |
-| **Safe landing** | Tap **I** and you cannot come down faster than is safe for your height. It gets slower the lower you are, down to a gentle touchdown. Your own thrusters do the braking. |
+| **Safe landing** | Tap **I** and you cannot come down faster than is safe for your height. Only your **vertical (downward) speed** is limited; forward and sideways speed never is. It gets slower the lower you are, down to a gentle touchdown. Your own thrusters do the braking. |
 | **Compass** | A strip across the top of the screen near a planet or moon shows which way you are looking (N, NE, E ... and the exact heading). |
 | **Plugin settings** | A **Plugins** tab in the game's own **Settings** screen, with every switch, slider and key of this plugin. |
 
@@ -128,18 +128,19 @@ gyro) and as a character with the jetpack.
 1. Fly a ship near a planet or moon.
 2. Tap **I**. A blue **SAFE LANDING ON** box appears (grey **SAFE LANDING OFF** when off) in its
    own spot under the other readouts.
-3. Every height has a safe descent speed that shrinks all the way down. With the defaults:
+3. Every height has a safe descent (vertical) speed that shrinks all the way down. With the defaults:
    about 45 mph at 100 m, 31 mph at 50 m, 14 mph at 10 m and 7 mph at the ground.
 4. While you come down slower than that, your keys work as normal. As you get close to the safe
    speed the "down" key is eased off, and at the safe speed it does nothing.
 5. If you are coming down faster than the safe speed (falling, or arriving fast from higher up),
    it also thrusts upwards: gently just over, fully when well over.
-6. While it is doing either, the box says **SAFE LANDING - MAX 31 mph** (the safe speed where you
+6. While it is doing either, the box says **SAFE LANDING - MAX DESCENT 31 mph** (the safe vertical speed where you
    are, in your speedometer's unit).
 7. Tap **I** again to switch it off. The on/off choice is remembered.
 
-Coming down steeply, your whole speed (the number on your speedometer) is limited. Flying nearly
-level or climbing is not limited. A lower **braking** setting is gentler and slower from high up;
+**The limit applies to your vertical speed only** - how fast you are losing height. Your forward
+and sideways speed is never limited, so the number on your speedometer can be higher than the
+safe speed while you fly along. Climbing is not limited either. A lower **braking** setting is gentler and slower from high up;
 a higher one is quicker but needs strong up thrusters.
 
 ### Compass

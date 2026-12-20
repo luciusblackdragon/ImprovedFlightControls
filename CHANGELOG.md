@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.6.0
+
+- **Safe landing now limits your vertical (downward) speed only.** Before, in a steep descent
+  it limited your whole speed, forward motion included. Forward and sideways speed is now
+  never limited, and the braking always pushes straight up.
+- The on-screen box now reads **SAFE LANDING - MAX DESCENT ...**, and the settings say
+  "vertical", so it is clear which speed is meant.
+
 ## 0.5.9
 
 - Hardening from a full security review (nothing you will see in play): settings are now

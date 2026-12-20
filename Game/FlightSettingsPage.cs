@@ -38,14 +38,14 @@ internal static class FlightSettingsPage
 
         // ---- safe landing
         page.Children.Add(PluginSettingsTab.OnOff("Safe landing",
-            "Limits how fast you come down: slower the lower you are, down to a gentle touchdown. Eases off your down thrust, and thrusts up if you're coming down too fast. Works in single player and on servers.",
+            "Limits how fast you come DOWN - your vertical speed only; forward and sideways speed is never limited. Slower the lower you are, down to a gentle touchdown. Eases off your down thrust, and thrusts up if you're coming down too fast. Works in single player and on servers.",
             Settings.SafeLanding, Settings.SetSafeLanding));
         // The touchdown speed is kept in miles per hour and shown in your speedometer's unit
         // (m/s, km/h or mph - whatever the game is set to).
         double shownPerMph = SpeedUnits.PerMetrePerSecond() / Settings.MphPerMs;
         string unit = SpeedUnits.Label();
-        page.Children.Add(PluginSettingsTab.Slider($"Safe landing touchdown speed ({unit})",
-            $"How fast you're still coming down when you reach the ground, in your speedometer's unit ({unit}). The default is gentle: 7 mph (about 3 m/s or 11 km/h). Higher up, faster descents are allowed.",
+        page.Children.Add(PluginSettingsTab.Slider($"Safe landing touchdown speed - vertical ({unit})",
+            $"How fast you're still coming down (vertical speed) when you reach the ground, in your speedometer's unit ({unit}). The default is gentle: 7 mph (about 3 m/s or 11 km/h). Higher up, faster descents are allowed.",
             Math.Ceiling(2 * shownPerMph), Math.Floor(34 * shownPerMph), Math.Round(Settings.LandingTouchdownMph * shownPerMph), 0,
             v => Settings.SetLandingTouchdownMph(v / shownPerMph)));
         page.Children.Add(PluginSettingsTab.Slider("Safe landing braking",

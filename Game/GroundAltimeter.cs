@@ -241,7 +241,7 @@ internal static class GroundAltimeter
         };
 
         // All four sit on a layer of their own in the altimeter's cell. That layer (a Canvas)
-        // asks the HUD for no room at all, so however wide a box gets (SAFE LANDING - MAX 31 mph
+        // asks the HUD for no room at all, so however wide a box gets (SAFE LANDING - MAX DESCENT 31 mph
         // is much longer than SAFE LANDING ON), the game's own readouts never move.
         var layer = new Canvas { ClipToBounds = false, IsHitTestVisible = false };
         Grid.SetColumn(layer, Grid.GetColumn(altimeter));

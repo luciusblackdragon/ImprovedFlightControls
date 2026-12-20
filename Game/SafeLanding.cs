@@ -17,9 +17,9 @@
 //   2. If you're coming down FASTER than the safe speed (falling, or arriving fast from
 //      higher up), it also thrusts upwards - gently just over, fully when well over.
 //   3. As soon as you're back under it, your keys go through untouched.
-//   Coming down steeply, it's your whole speed that's limited (the number on your
-//   speedometer) - a tilted ship slides down at an angle, and that all counts. Flying nearly
-//   level or climbing near the ground isn't limited.
+//   ONLY YOUR VERTICAL (DOWNWARD) SPEED IS LIMITED - how fast you are losing height. Your
+//   forward and sideways speed is never limited, so the number on your speedometer can be
+//   higher than the safe speed while you fly along; climbing isn't limited either.
 //
 //   "Height" is your height above the GROUND, from the plugin's ground altimeter (never sea
 //   level). The flight HUD shows "SAFE LANDING ON/OFF", and "SAFE LANDING - MAX
@@ -188,7 +188,7 @@ internal static class SafeLanding
     {
         if (!_feature.On) { FlightStatus.Landing = null; return; }
         FlightStatus.Landing = !_on ? "SAFE LANDING OFF"
-            : Environment.TickCount64 < Interlocked.Read(ref _limitingUntil) ? $"SAFE LANDING - MAX {FormatSpeed(_shownLimit)}"
+            : Environment.TickCount64 < Interlocked.Read(ref _limitingUntil) ? $"SAFE LANDING - MAX DESCENT {FormatSpeed(_shownLimit)}"
             : "SAFE LANDING ON";
     }
 
@@ -366,22 +366,12 @@ internal static class SafeLanding
         float total = v.Length();                       // what your speedometer shows (smoothed)
         float descent = Vector3.Dot(v, r.Down);         // the straight-down part of it
 
-        // WHAT is limited. Coming down steeply (a tilted ship slides down along its own "down"),
-        // it's your whole speed - the number on the speedometer - and thrust works against the
-        // way you're actually moving. Flying nearly level, only the downward part counts, so
-        // skimming the ground isn't slowed. In between, a smooth blend of the two.
-        float steep = total > 0.5f ? Math.Clamp((descent / total - 0.2f) / 0.3f, 0f, 1f) : 0f;
-        float speed = descent + steep * (total - descent);
+        // WHAT is limited: only the downward part of your speed - how fast you lose height.
+        // Forward and sideways speed is left alone, and the braking pushes straight up, never
+        // against the way you are flying.
+        float speed = descent;
         Vector3 against = r.Down;
-        // (At low speed the direction of travel is too uncertain to push against - that would
-        // shove the ship sideways - so there it brakes straight up.)
-        float aim = steep * Math.Clamp((total - 3f) / 5f, 0f, 1f);
-        if (aim > 0)
-        {
-            against = r.Down + (v / total - r.Down) * aim;
-            float length = against.Length();
-            against = length > 0.001f ? against / length : r.Down;
-        }
+        // That direction (straight down), in the ship's own frame.
         // That direction (down, or the way you're moving), in the ship's own frame.
         Vector3 down = Keen.VRage.Core.WorldTransform.TransformDirectionInv(against, ship);
         // If that's nearly along one of the ship's own axes (a roughly level ship coming

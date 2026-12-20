@@ -174,9 +174,8 @@ How it works, step by step:
    your own key presses take effect) safe landing looks at the cockpit's "movement" value: which
    thrust keys you press, in the ship's own frame (`ControlData.Movement`). That is the value the
    game uses for thrust and sends to the server.
-4. It works out how fast you come down. Steeply (more than about 30 degrees below level) it is
-   your whole speed, as on the speedometer, and braking works against the way you move. Nearly
-   level, only the downward part counts. In between, a smooth blend. The speed is lightly
+4. It works out how fast you come down: **only the vertical (downward) part of your speed**,
+   never your forward or sideways speed. Braking always pushes straight up. The speed is lightly
    smoothed (about a fifth of a second), because on a server it jumps a little between readings.
    The safe speed is read for where you will be 0.6 seconds from now.
 5. Two jobs follow:
