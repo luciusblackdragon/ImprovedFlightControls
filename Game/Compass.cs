@@ -60,6 +60,7 @@ internal static class Compass
     private static bool _loggedFirst, _loggedNoPlace;
     private static long _nextShowTry;
 
+    /// <summary>Tells SE2Core what this feature hooks into (see Game\Hooks.cs).</summary>
     public static void Declare(Feature f)
     {
         _feature = f;
@@ -77,6 +78,7 @@ internal static class Compass
 
     // ---------------------------------------------------------------- 1. the heading
 
+    /// <summary>Runs after the game draws its GPS markers: works out the heading and stores it (game thread).</summary>
     private static void DrawPostfix(GPSMarkerRenderSessionComponent __instance)
     {
         if (!Settings.Compass)

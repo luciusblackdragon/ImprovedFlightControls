@@ -8,7 +8,8 @@
 //   uses. From it we also learn how many of "your units" make one metre per second, for the
 //   sliders on the Settings > Plugins tab.
 //
-//   Inside the plugin (and in settings.txt) speeds are always metres per second.
+//   Inside the plugin speeds are worked out in metres per second (settings.txt keeps the
+//   touchdown speed in miles per hour, which is converted for the sums).
 //   If the converter can't be found (a game update), everything falls back to m/s.
 //
 //   Call these on the UI thread only.

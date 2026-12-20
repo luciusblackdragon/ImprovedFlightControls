@@ -67,6 +67,7 @@ internal static class Keys
     private static volatile Binding? _capturing;
     private static bool[] _heldAtCaptureStart = Array.Empty<bool>();
 
+    /// <summary>Declares what this feature needs from the game (it patches nothing: it only listens to input).</summary>
     public static void Declare(Feature f)
     {
         _feature = f;
@@ -97,6 +98,7 @@ internal static class Keys
         _hooked = false;
     }
 
+    /// <summary>Turns a binding's saved key name into the game's key; an unknown name falls back to the default key.</summary>
     private static DigitalInput Resolve(Binding b)
     {
         string name = b.Current();
@@ -187,6 +189,7 @@ internal static class Keys
         FlightStatus.Hold($"PRESS NEW {b.Label} KEY (Esc cancels)");
     }
 
+    /// <summary>Every input frame while choosing a key: waits for the first newly pressed key and saves it (Esc, or a key already used, cancels).</summary>
     private static void Capture(InputDeviceManager dm, Binding b)
     {
         var keys = _allKeys!;

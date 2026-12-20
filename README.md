@@ -1,119 +1,196 @@
 # Improved Flight Controls
 
-A Space Engineers 2 client plugin for the SE2 Plugin Loader. Flight aids for piloting ships:
+A plugin for **Space Engineers 2** that makes flying easier. By Lucius Blackdragon.
+Version 0.5.8. It is a client plugin: it runs on your PC only, and a server does not need it.
 
-- **Ground altimeter.** The game's own altimeter shows your height above sea level. This adds
-  an amber **▼ GROUND** readout just under it: your height above the actual ground beneath you.
-  The game's altimeter gets a small **SEA LEVEL** label so the two can't be mixed up.
-- **Auto-level.** Tap a key and, in gravity, your ship (or you, on a jetpack) is kept
-  wings-level: roll is taken out, pitch and turning are yours.
-- **Safe landing.** Tap a key and your ship can't come down faster than is safe for its height
-  above the ground: slower the lower you are, down to a gentle 7 mph touchdown. Your own
-  thrusters do the braking. The HUD always shows whether it's on.
-- **Compass.** Near a planet or moon, a line compass across the top of the screen shows which
-  way you're looking (N, NE, E ... and the exact heading). It hides while a game screen is open.
-- **Plugin settings.** A **Plugins** tab in the game's own **Settings** screen, in the game's
-  style, with every setting and key of this plugin.
+What you get:
 
-(This plugin was planned as "Collision Assist". The collision warnings are still planned; see
-[the plan](docs/COLLISION-ASSIST-PLAN.md).)
+| Feature | What you see and do |
+|---|---|
+| **Ground altimeter** | The game's altimeter shows your height above sea level. This adds an amber **GROUND** readout under it with your height above the real ground, and a small **SEA LEVEL** label so the two cannot be mixed up. |
+| **Auto-level** | Tap **O** and the game keeps your ship (or you, on a jetpack) wings-level in gravity. You still control pitch and turning. |
+| **Safe landing** | Tap **I** and you cannot come down faster than is safe for your height. It gets slower the lower you are, down to a gentle touchdown. Your own thrusters do the braking. |
+| **Compass** | A strip across the top of the screen near a planet or moon shows which way you are looking (N, NE, E ... and the exact heading). |
+| **Plugin settings** | A **Plugins** tab in the game's own **Settings** screen, with every switch, slider and key of this plugin. |
+
+The collision warnings this plugin was once planned to have **do not exist**. There is only a design
+note, see [the plan](docs/COLLISION-ASSIST-PLAN.md).
 
 ## Before you run it
 
-This is a community plugin, not part of the game. A plugin is code that runs inside Space
-Engineers 2 with the same access to your PC as any program you start. Only run it if you trust
-where you got it, and back up any save you care about first.
+This is a community plugin, not part of the game. **A plugin is code that runs inside the game
+with the same access to your PC as any program you start.** Only run it if you trust where you
+got it. If you are not sure, read the source code first: it is all in this repository, and it is
+small. Back up any save you care about before trying a new plugin.
 
-## Privacy in one line
+See [Privacy and security](docs/PRIVACY-AND-SECURITY.md) for exactly what this plugin reads and
+writes. In short: no internet access, no personal data collected.
 
-No internet access and no personal data collected. The only files it writes are its own
-settings file and its local log, which contains no ship, player or place names and has your
-Windows user name removed. See [Privacy and security](docs/PRIVACY-AND-SECURITY.md).
+## Requirements
 
-## Install (SE2 Plugin Loader)
+- Windows, and the Steam version of Space Engineers 2.
+- A way to load plugins: the **SE2 Plugin Loader**, or the game's `-plugins:` start option (the
+  zip has a `launch.cmd` that uses it).
+- A game build the plugin was made for, or newer. If a game update changes something the plugin
+  relies on, only that feature switches itself off and the game carries on normally (see
+  [Troubleshooting](docs/TROUBLESHOOTING.md)).
 
-Use the folder `ImprovedFlightControls`, which contains `plugin.json`,
-`ImprovedFlightControls.dll` and `0Harmony.dll`. Add it to the loader as a local plugin, or copy
-the folder into `%APPDATA%\SpaceEngineers2\PluginLoader\Plugins\`, enable it, and start the game.
+## Install
 
-It runs alongside other loader plugins: it uses its own Harmony id and the same Harmony version
-(2.4.2) as the other loader plugins. If you used the ground altimeter in Ship Stats before 0.4.0,
-it now lives here; update Ship Stats too, so you don't get two.
+With the SE2 Plugin Loader:
 
-## Use it
+1. Get the folder `ImprovedFlightControls`. It holds `plugin.json`, `ImprovedFlightControls.dll`
+   and `0Harmony.dll`.
+2. Add it to the loader as a local plugin, or copy the whole folder into
+   `%APPDATA%\SpaceEngineers2\PluginLoader\Plugins\`.
+3. Enable the plugin in the loader.
+4. Start the game.
+
+Without the loader (zip download): unzip it, keep the files together and double-click
+`launch.cmd`. It finds the game through Steam and starts it with the plugin.
+
+It works next to other loader plugins. It uses the same Harmony version (2.4.2) as they do. If
+you used the ground altimeter in Ship Stats before this plugin had it, update Ship Stats too, so
+you do not get two.
+
+## Keys
+
+| Key | What it does | How to change it |
+|---|---|---|
+| **O** | Tap: auto-level on or off. | Hold it for 3 seconds, then press the new key (Esc cancels). Or use the button in Settings > Plugins. |
+| **I** | Tap: safe landing on or off. | The same way. |
+
+The keys do nothing while you are typing in a text box. A key already used by the other feature
+is refused. The HUD tells you what happened ("AUTO-LEVEL ON", "PRESS NEW AUTO-LEVEL KEY (Esc cancels)",
+"AUTO-LEVEL KEY: P", ...).
+
+## Settings
+
+Open **Settings > Plugins** (from the main menu or the Escape menu). Changes work at once and are
+saved at once; the game's Apply button is not needed.
+
+| Setting | Range | Default | Remembered between games |
+|---|---|---|---|
+| Auto-level on/off | | off | **No**: it always starts off. |
+| Auto-level strength | 20% to 200% | 100% | Yes |
+| Auto-level key | | O | Yes |
+| Safe landing on/off | | off | Yes |
+| Safe landing touchdown speed | 2 to 34 mph (shown in your speedometer's unit) | 7 mph | Yes |
+| Safe landing braking | 1 to 8 | 2 | Yes |
+| Safe landing key | | I | Yes |
+| Compass on/off | | on | Yes |
+
+Speeds are shown in the unit of your speedometer (m/s, km/h or mph, set under the game's
+Settings > Game). The touchdown speed is stored in miles per hour.
+
+## Files it writes
+
+Only these two kinds, both in `%APPDATA%\SpaceEngineers2\ImprovedFlightControls\`:
+
+| File | What it is |
+|---|---|
+| `settings.txt` | The settings above, as plain text. You can edit it with the game closed; odd values are ignored. |
+| `ImprovedFlightControls_<date>_<time>_<id>.log` | A plain-text diary for troubleshooting. One file per game start; the newest 10 are kept. |
+
+It never touches game files or your saves.
+
+## How to use it
 
 ### Ground altimeter
 
-Fly near a planet or moon. The amber **▼ GROUND** readout appears just under the game's own
-altimeter on the right of the flight HUD. Both hide themselves in space. Within 3 km of the
-ground it measures the real terrain straight below you (towards the planet's centre), so hills,
-cliffs and dug-out ground read correctly; in a cave it shows your height above the cave floor.
-Higher up it uses the planet's terrain formula, which can be a few tens of metres off.
+1. Fly near a planet or moon.
+2. The amber **GROUND** readout appears just under the game's altimeter on the right of the
+   flight HUD. Both hide themselves in space.
+
+Within 3 km of the ground it measures the real terrain straight below you, so hills, cliffs and
+dug-out ground read correctly. Higher up it uses the planet's terrain formula, which can be tens
+of metres off on hills. It measures from your cockpit, so a landed ship shows a few metres, not 0.
 
 ### Auto-level
 
-Auto-level keeps you **wings-level**: it takes out roll, so you're never tipped to one side.
-Pitch (nose up and down) and yaw (left and right) are always yours.
+Auto-level keeps you **wings-level**: it removes roll. Pitch (nose up and down) and yaw (turning
+left and right) are always yours.
 
-1. Sit in a cockpit, or fly as a character with the jetpack, near a planet or moon (anywhere
-   with gravity).
-2. Tap **O**. The flight HUD shows a green **AUTO-LEVEL ON** under the GROUND readout.
-3. The ship (or you) rolls back upright and stays there. Pitching and turning work as normal.
-4. Roll yourself whenever you like: auto-level lets go while you do and, like a rubber band,
-   rolls straight back to level the moment you let go. With the nose pointing nearly straight
-   up or down there's no "level" for the wings, so it waits until you pitch back.
+1. Sit in a cockpit, or fly as a character with the jetpack, where there is gravity.
+2. Tap **O**. A green **AUTO-LEVEL ON** box appears under the GROUND readout.
+3. The ship rolls back upright and stays there.
+4. Roll yourself whenever you like. It lets go while you roll and, like a rubber band, rolls
+   straight back to level when you let go.
 5. Tap **O** again to switch it off.
 
-If the HUD says **AUTO-LEVEL ON - ...**, auto-level is on but can't steer right now, and the
-rest says why: for example "not flying a ship or jetpack" or "no gravity here".
-
-It works with both of the game's steering modes: normal steering and the cockpit's
-"target-based gyro" mode. In target-based mode it rolls the aiming target back to level (keeping
-where the nose points) and the gyroscopes follow it.
+If the box says **AUTO-LEVEL ON - (reason)**, it is on but cannot steer right now: "not flying a
+ship or jetpack", "no gravity here" or "nose straight up or down" (with the nose nearly vertical
+there is no "level"). It works in both of the game's steering modes (normal and target-based
+gyro) and as a character with the jetpack.
 
 ### Safe landing
 
 1. Fly a ship near a planet or moon.
-2. Tap **I**. The flight HUD shows a blue **SAFE LANDING ON** box (grey **SAFE LANDING OFF**
-   when it's off), in its own spot under the other readouts.
-3. Every height above the ground gets a safe descent speed, and it keeps shrinking all the way
-   down: about **45 mph at 100 m**, **31 mph at 50 m**, **14 mph at 10 m**, and **7 mph** (a
-   gentle 3 m/s) as you touch the ground.
-4. Hold "down" from 200 m and the ship comes down firmly, slowing as it gets lower, to a soft
-   landing. As you get close to the safe speed your down key is eased off, and at the safe
-   speed it does nothing. If you're coming down faster than that (falling, or arriving fast
-   from higher up), it thrusts upwards: gently just over, fully when well over. While it's
-   doing either, the box says **SAFE LANDING - MAX 31 mph** (the safe speed where you are).
-5. Coming down steeply, the limit is on your whole speed, the number on your speedometer (a
-   tilted ship slides down at an angle, and all of that counts). Flying nearly level or
-   climbing near the ground isn't limited.
-6. Tap **I** again to switch it off. It's remembered between games.
+2. Tap **I**. A blue **SAFE LANDING ON** box appears (grey **SAFE LANDING OFF** when off) in its
+   own spot under the other readouts.
+3. Every height has a safe descent speed that shrinks all the way down. With the defaults:
+   about 45 mph at 100 m, 31 mph at 50 m, 14 mph at 10 m and 7 mph at the ground.
+4. While you come down slower than that, your keys work as normal. As you get close to the safe
+   speed the "down" key is eased off, and at the safe speed it does nothing.
+5. If you are coming down faster than the safe speed (falling, or arriving fast from higher up),
+   it also thrusts upwards: gently just over, fully when well over.
+6. While it is doing either, the box says **SAFE LANDING - MAX 31 mph** (the safe speed where you
+   are, in your speedometer's unit).
+7. Tap **I** again to switch it off. The on/off choice is remembered.
 
-**Units.** The plugin's speeds are kept in miles per hour and shown in whatever unit your
-speedometer uses (m/s, km/h or mph, under the game's Settings → Game), on the HUD and in the
-settings, so they always match the number beside them.
+Coming down steeply, your whole speed (the number on your speedometer) is limited. Flying nearly
+level or climbing is not limited. A lower **braking** setting is gentler and slower from high up;
+a higher one is quicker but needs strong up thrusters.
 
-The height is your height above the GROUND, as the plugin's own ground altimeter shows it (not
-the game's sea-level altimeter). It works like you would by hand, through your cockpit's
-thrust keys: letting go of "down" and pressing "up". So it works the same in single player and
-on any server, and the server doesn't need the plugin. Your own keys go back the moment it's no
-longer needed. Under **Settings → Plugins** you can change the touchdown speed and the
-braking (1 to 8): lower braking is gentler and slower from high up, higher is quicker but
-needs stronger up thrusters.
+### Compass
 
-- Auto-level only turns the ship as fast as its gyroscopes allow, so a big ship with few gyros
-  levels slowly.
-- In space (no gravity) auto-level does nothing; the HUD still shows it's on.
-- The HUD messages appear with the ground altimeter, so they show near planets and moons.
-- Safe landing brakes with your up thrusters, so it needs some. Set the braking lower if your
-  ship can't slow down as fast as it allows.
-- Safe landing measures from your cockpit, like the ground altimeter. A tall ship's lowest
-  point is nearer the ground than the cockpit.
-- A ship falling from very high up, or with weak up thrusters, can still arrive faster than
-  the safe speed; it then brakes as hard as the thrusters can.
+Near a planet or moon the strip appears at the top centre of the screen. North is the planet's
+north pole. It hides itself in space, at the poles, while a game screen is open (inventory,
+control panel, Escape menu ...) and while the game's HUD is hidden. Switch it off in Settings > Plugins.
+
+## Known limits
+
+- The HUD boxes appear with the ground altimeter, so they show near planets and moons only.
+- Safe landing needs the ground reading (near a planet or moon) and brakes with your up
+  thrusters. A ship with weak ones can still arrive faster than the safe speed; it then brakes
+  as hard as it can.
+- Safe landing measures from the cockpit. A tall ship's lowest point is nearer the ground.
+- Auto-level only turns as fast as the ship's gyroscopes allow; in space it does nothing.
 - The compass follows the camera, so in third person it shows where the camera looks.
+- Keys can be keyboard keys. Mouse buttons can be written into `settings.txt` by hand, but the
+  "press the new key" step only accepts the keyboard.
 
-## Logs
+## Single player and multiplayer
 
-`%APPDATA%\SpaceEngineers2\ImprovedFlightControls\ImprovedFlightControls_<date>.log` (the last 10
-are kept). See [Troubleshooting](docs/TROUBLESHOOTING.md).
+The plugin changes only your own PC's controls: the same values your keys and mouse would set
+(thrust keys, turn rate, jetpack roll). The game sends those to the server like normal input, so
+it works the same in single player, when hosting and on a dedicated server, and **the server
+does not need the plugin**. The plugin has no network code of its own and sends nothing else.
+Nothing is stored in your ship or save. (Servers may have their own rules about client plugins:
+that is up to the server.)
+
+## Build from source
+
+You need Windows, the .NET 9 SDK (a newer SDK also works) and Space Engineers 2 installed from Steam
+(the plugin is compiled against the game's own files).
+
+1. Clone this repository.
+2. Run `dotnet build -c Release` in the repository folder. The first build finds your game through
+   Steam and remembers its folder in `Game2Dir.local.props` (this file stays on your PC).
+3. The result is in `bin\Release\`, and a ready-to-import loader folder is created in
+   `dist\loader\ImprovedFlightControls\`.
+4. Optional: `deploy.cmd` builds, copies and starts the game with the plugin (`deploy.cmd --no-launch`
+   only builds and copies). `package.ps1` makes the zip.
+
+The Release build contains no paths from your PC (no user name or folder names).
+
+## Logs and help
+
+The log is in `%APPDATA%\SpaceEngineers2\ImprovedFlightControls\`. See
+[Troubleshooting](docs/TROUBLESHOOTING.md). To understand the inside, see
+[How it works](docs/HOW-IT-WORKS.md).
+
+## Licence
+
+MIT, see `LICENSE`. This plugin includes Harmony (MIT); its licence text is `0Harmony-LICENSE.txt`.
+Repository: https://github.com/luciusblackdragon/ImprovedFlightControls

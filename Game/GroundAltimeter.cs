@@ -87,6 +87,7 @@ internal static class GroundAltimeter
     // 1. Working out the ground height
     // ---------------------------------------------------------------------------------
 
+    /// <summary>Runs after the game updates the flight HUD's figures: at most 10 times a second, measures the ground height and stores it.</summary>
     private static void UpdatePostfix(FlightHUDViewModel __instance) => _feature.Run(() =>
     {
         long now = Environment.TickCount64;
@@ -195,6 +196,7 @@ internal static class GroundAltimeter
     // Amber, so the ground reading can't be mistaken for the game's white sea-level one.
     private static IBrush Amber() => new SolidColorBrush(Color.FromArgb(0xFF, 0xF2, 0xB8, 0x3A));
 
+    /// <summary>Builds the SEA LEVEL label and the GROUND, auto-level and safe landing boxes next to the game's altimeter (UI thread).</summary>
     private static void AddPartner(TemplatedControl altimeter, Grid grid)
     {
         if (altimeter.Parent != grid)
@@ -239,7 +241,7 @@ internal static class GroundAltimeter
         };
 
         // All four sit on a layer of their own in the altimeter's cell. That layer (a Canvas)
-        // asks the HUD for no room at all, so however wide a box gets (SAFE LANDING - LIMITING
+        // asks the HUD for no room at all, so however wide a box gets (SAFE LANDING - MAX 31 mph
         // is much longer than SAFE LANDING ON), the game's own readouts never move.
         var layer = new Canvas { ClipToBounds = false, IsHitTestVisible = false };
         Grid.SetColumn(layer, Grid.GetColumn(altimeter));
@@ -281,6 +283,7 @@ internal static class GroundAltimeter
         StartFeeding(altimeter, seaLabel, box, value, status, statusText, landing, landingText);
     }
 
+    /// <summary>Writes a layout message to the log the first time only.</summary>
     private static void LogLayoutOnce(string message)
     {
         if (_loggedLayout) return;
@@ -297,6 +300,7 @@ internal static class GroundAltimeter
 
     private static IBrush Green() => new SolidColorBrush(Color.FromArgb(0xFF, 0x5C, 0xE0, 0x8A));
 
+    /// <summary>Starts a 10-times-a-second timer (UI thread, only while on screen) that fills the boxes with the latest height and status lines.</summary>
     private static void StartFeeding(TemplatedControl original, Control seaLabel, Control box, TextBlock value, Control status, TextBlock statusText,
         Border landing, TextBlock landingText)
     {

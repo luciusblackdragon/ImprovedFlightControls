@@ -19,7 +19,11 @@
 //   be changed by holding the key for 3 seconds and then pressing the new one.
 //
 //   The file is small, read once, and every value is checked: anything odd is ignored and
-//   the default used instead. It holds nothing about you - only these settings.
+//   the default used instead (a file over 4 KB is not read at all). It holds nothing about
+//   you - only these settings. It is saved by writing a temporary file and swapping it in, so
+//   a crash in the middle of saving cannot leave a half-written settings.txt.
+//
+//   Auto-level's on/off is NOT saved (it always starts off); everything above is.
 // =====================================================================================
 using System.Globalization;
 
@@ -31,7 +35,8 @@ internal static class Settings
     public const string DefaultLandingKey = "Keyboard::I";
     private const int MaxFileBytes = 4096;
 
-    private static readonly object Lock = new();
+    private static readonly object Lock = new();       // guards the values below (UI and game threads both use them)
+    private static readonly object SaveLock = new();   // one save at a time
     private static bool _loaded;
     private static string _levelKey = DefaultLevelKey;
     private static double _strength = 1.0;
@@ -47,6 +52,7 @@ internal static class Settings
     /// <summary>Raised (on whichever thread made the change) after any setting changes.</summary>
     public static event Action? Changed;
 
+    /// <summary>The plugin's folder: %APPDATA%\SpaceEngineers2\ImprovedFlightControls (settings and logs).</summary>
     public static string Folder => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "SpaceEngineers2", "ImprovedFlightControls");
     private static string FilePath => Path.Combine(Folder, "settings.txt");
@@ -70,6 +76,7 @@ internal static class Settings
     public static void SetLandingTouchdownMph(double v) => Change(() => _touchdownMph = Math.Clamp(Math.Round(v, 1), 2, 34));
     public static void SetCompass(bool on) => Change(() => _compass = on);
 
+    /// <summary>Applies one change, saves the file and tells listeners. Called from any thread.</summary>
     private static void Change(Action set)
     {
         Load();
@@ -78,6 +85,7 @@ internal static class Settings
         try { Changed?.Invoke(); } catch { }
     }
 
+    /// <summary>Reads settings.txt once (first use). Bad or missing file: defaults stay.</summary>
     private static void Load()
     {
         lock (Lock)
@@ -130,6 +138,7 @@ internal static class Settings
         return sep < 0 ? name : name[(sep + 2)..];
     }
 
+    /// <summary>Writes all settings to settings.txt (temporary file first, then swapped in).</summary>
     private static void Save()
     {
         string text;
@@ -144,8 +153,13 @@ internal static class Settings
                  + $"compass={(_compass ? "on" : "off")}\n";
         try
         {
-            Directory.CreateDirectory(Folder);
-            File.WriteAllText(FilePath, text);
+            lock (SaveLock)
+            {
+                Directory.CreateDirectory(Folder);
+                string temp = FilePath + ".tmp";
+                File.WriteAllText(temp, text);
+                File.Move(temp, FilePath, overwrite: true);
+            }
         }
         catch (Exception ex)
         {

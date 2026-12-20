@@ -1,175 +1,258 @@
 # How it works
 
+This page explains the inside of Improved Flight Controls (version 0.5.8). Plain English first;
+the game's technical names are in `code font`. You do not need any of this to use the plugin.
+
+## The life cycle
+
+1. **The game starts the plugin.** The plugin loader creates `ImprovedFlightControlsPlugin`. Its
+   constructor does almost nothing: it only starts a timer. (The game starts itself twice, and
+   the first copy has no engine yet, so nothing may be set up at this point.)
+2. **Waiting for the engine.** Once a second the timer asks "is the game's engine running?"
+   (`VRageCore.HasValue`). Only the real game process says yes.
+3. **Set-up, once.** The plugin opens its log, deletes old logs (the newest 10 are kept), and
+   asks `Feature.InstallAll` to switch on each feature (see below). It logs one
+   `ON` or `OFF - reason` line per feature. Then `Hooks.Init` registers the settings page and
+   starts safe landing's settings copy.
+4. **A tick every second.** Each second the timer queues a small job on the **game's own
+   (engine) thread**. That job refreshes the session list, then calls `Keys.Tick` (hooks the
+   keyboard when the game's input is ready) and `AutoLevel.Tick` (keeps the status box honest).
+   The job is wrapped in a try/catch so an error can never escape into the game.
+5. **Everything else is hooks.** The rest of the work happens inside small pieces of code the
+   plugin adds to the game's own methods, using the Harmony library. See "Features" below.
+6. **Unloading.** `Dispose` stops the timer, unhooks the keyboard and closes the log.
+
+### Features: switched on one at a time
+
+The plugin is split into **features**. Before a feature is switched on, the plugin checks that
+every game method, field and type it needs still exists. If a game update changed something,
+only that feature stays off, the log says exactly what is missing, and the game and the other
+features carry on. Only when all checks pass are the hooks added, and each hook is wrapped by a
+guard: an error from the plugin's own hook code is caught and logged instead of reaching the
+game. A hook that runs before the game's code and fails switches its feature off at once; other
+hooks switch their feature off after 5 errors.
+
+None of the plugin's hooks can stop the game's own code from running: every hook is a "before"
+or "after" hook that returns nothing.
+
+| Feature (as named in the log) | Needs | Hooks added |
+|---|---|---|
+| Ground altimeter (flight HUD) | | 2 |
+| Auto-level | | 1 |
+| Auto-level (target-based gyro) | Auto-level | 1 |
+| Auto-level (character) | Auto-level | 1 |
+| Safe landing | Ground altimeter | 5 |
+| Compass (top of screen) | | 1 |
+| Keys (auto-level, safe landing) | | 0 (it listens to the keyboard instead) |
+| Plugin settings (Settings > Plugins tab) | | 1 |
+
 ## The files
 
 | File | What it does |
 |---|---|
-| `ImprovedFlightControlsPlugin.cs` | The front door. Waits for the game to start, opens the log and switches the features on. |
-| `Game/Hooks.cs` | The list of features. Each is switched on separately, only if the game still has everything it needs. |
-| `Game/GroundAltimeter.cs` | The GROUND readout and SEA LEVEL label on the flight HUD, and the auto-level and safe landing status boxes under them. Also hands the ground height to safe landing. |
+| `ImprovedFlightControlsPlugin.cs` | The front door: waits for the engine, sets everything up, runs the one-second tick. |
+| `Game/Hooks.cs` | The list of features and what each depends on. |
+| `Game/GroundAltimeter.cs` | Measures the height above the ground; adds the SEA LEVEL label and the GROUND, auto-level and safe landing boxes to the flight HUD. |
 | `Game/AutoLevel.cs` | Keeps the ship (or your jetpacking character) wings-level. |
-| `Game/SafeLanding.cs` | Safe landing: a safe descent speed for every height above the ground. |
-| `Game/Compass.cs` | The line compass at the top of the screen. |
-| `Game/SpeedUnits.cs` | Writes speeds in your speedometer's unit (m/s, km/h, mph), with the game's own converter. |
-| `Game/Keys.cs` | The two keys (auto-level, safe landing): tap to switch, hold to change. |
-| `Game/PluginSettingsTab.cs` | The **Plugins** tab in the game's Settings screen, built from the game's own controls. |
+| `Game/SafeLanding.cs` | Safe landing: a safe descent speed for every height. |
+| `Game/Compass.cs` | The compass strip. |
+| `Game/SpeedUnits.cs` | Writes speeds in your speedometer's unit with the game's own converter. |
+| `Game/Keys.cs` | The two keys: tap to switch, hold to change. |
+| `Game/PluginSettingsTab.cs` | The **Plugins** tab in the Settings screen, built from the game's own controls. |
 | `Game/FlightSettingsPage.cs` | This plugin's section of that tab. |
-| `FlightStatus.cs` | The status lines the HUD shows (AUTO-LEVEL ON, SAFE LANDING ON, key changed, ...). |
+| `FlightStatus.cs` | The status text the HUD shows (AUTO-LEVEL ON, SAFE LANDING ON, key messages). |
 | `Settings.cs` | Reads and writes `settings.txt`. |
-| `SE2Core/` | A small shared safety library: the log, and checking that the game still has what a feature needs. |
+| `SE2Core/` | A small shared safety library: the log, the feature checks and guards, and game-version notes. |
+
+Threads in short: the **engine thread** runs the one-second tick and most game hooks; the
+**UI (screen) thread** builds and updates everything on screen; the **timer thread** only runs
+the one-second pump. Numbers passed between them are single values or small read-only
+snapshots, and the settings use a lock.
 
 ## The ground altimeter
 
-The game's altimeter measures from a fixed "sea level" sphere around the planet. At most ten
-times a second, the plugin measures your height above the ground:
+*File: `Game/GroundAltimeter.cs`. Hooks: `FlightHUDViewModel.Update` (after), `HUDAltimeter.OnApplyTemplate` (after).*
 
-- **Within 3 km of the ground** it casts a ray (an invisible line) 3 km straight down towards
-  the planet's centre and takes the nearest point where it touches terrain. Anything that isn't
-  terrain (your own ship, other ships, characters) is skipped. This is the real ground, hills
-  and digging included. The ray only reads the physics world; it changes nothing.
-- **Higher up, or if the ray finds nothing**, it asks the planet's terrain formula for the
-  surface point beneath you, the same way the game does for its own checks. That's accurate
-  enough from high up, but it ignores small terrain detail, so on hills it can be tens of metres
-  off. That is why it isn't used near the ground. It
-shows the result in an amber **▼ GROUND** box just under the game's own altimeter, and adds a
-**SEA LEVEL** label above the game's one.
+The game's altimeter measures from a fixed "sea level" sphere around the planet. At most ten
+times a second (when the game updates the flight HUD's figures), the plugin measures your height
+above the ground:
+
+- **Within 3 km of the ground** it casts a ray (an invisible line) 3 km straight down towards the
+  planet's centre and takes the nearest point where it touches terrain (voxels). Anything that is
+  not terrain (your ship, other ships, characters) is skipped. The ray only reads the physics
+  world; it changes nothing.
+- **Higher up, or if the ray finds nothing**, it asks the planet's terrain formula
+  (`QuerySurfacePosition`) for the surface point beneath you. That is accurate enough from high
+  up but can be tens of metres off on hills. Below the formula's surface (a cave) it counts as 0.
+- **In space** (further than the game's own `MaxAltimeterRadius`) there is no reading and the
+  boxes hide.
+
+The reading is stored as one number, and also handed to safe landing together with your position,
+which way is down (towards the planet's centre) and your speed.
+
+When the game builds its altimeter control (`OnApplyTemplate`), the plugin waits a moment (adding
+to the layout in the middle of laying out is not safe) and then adds a layer next to it with four
+boxes: the **SEA LEVEL** label above, and **GROUND**, auto-level and safe landing boxes below,
+each in its own fixed spot. The layer asks the HUD for no room, so the game's own readouts never
+move. A timer on the screen thread (10 times a second, only while the boxes are on screen) fills
+the boxes in. Safe landing's box is blue when on and grey when off.
 
 ## Auto-level
+
+*File: `Game/AutoLevel.cs`. Hooks: `CockpitInputHandlerComponent.UpdateRotationData`,
+`CockpitInputHandlerComponent.ComputeReticlePositioning`,
+`CharacterMovementControlComponent.ComposeRecoilControlInput` (all after).*
 
 Auto-level only takes out **roll**: it keeps the cockpit's (or your character's) "up" tipped
 neither left nor right. Pitch and yaw are never touched.
 
 "Level" is worked out the same way everywhere: take the direction straight up (away from
-gravity) and tip it forward or back until it's at right angles to the nose. That's where "up"
-would be with the wings level and the nose where it is now. The roll error is the angle from
-the current "up" to that, measured around the nose. With the nose within about 15° of straight
-up or down there's no meaningful "level", so it waits.
+gravity) and tip it forward or back until it is at right angles to the nose. That is where "up"
+would be with the wings level and the nose where it is now. The roll error is the angle from the
+current "up" to that, measured around the nose. With the nose within about 15 degrees of straight
+up or down there is no meaningful "level", so it waits.
 
-It acts only while you're not rolling yourself (and 80 ms after you let go, to bridge the odd
-frame with no input). Below 0.5 m/s² of gravity it does nothing.
+It acts only while auto-level is on, you are not rolling yourself (it waits 80 ms after you let
+go of roll, to bridge a frame with no input), and gravity is at least 0.5 m/s squared. Whether it
+is on is **not** saved: it starts off every game.
 
 ### Normal ship steering
 
-Every game tick, the cockpit works out how fast you want the ship to turn (from your mouse and
-keys) and hands that to the ship's gyroscopes as a "target turn rate" (`AngularControlData`).
-That value is what the game sends to the server, and the gyroscopes push the ship towards it.
-Straight after the cockpit sets it, auto-level:
+Every game tick the cockpit works out how fast you want the ship to turn (from your mouse and
+keys) and stores it for the ship's gyroscopes as a target turn rate (`AngularControlData`).
+Straight after, auto-level:
 
 1. keeps its pitch and yaw parts;
-2. drops its roll part (the game's steering normally keeps rolling for a moment after you let
-   go, fading out slowly: dropping that is the "rubber band");
-3. puts in a roll about the nose of the roll error × 2 × the strength setting, at most 1 rad/s
-   (about 57°/s). Further from level rolls faster, nearly level slowly, so it settles without
-   overshooting.
+2. drops its roll part (the game's own steering keeps rolling for a moment after you let go; that
+   is what the rubber band cuts short);
+3. puts in a roll about the nose of: roll error x 2 x the strength setting, at most 1 rad/s
+   (about 57 degrees a second).
 
 ### Target-based gyro mode
 
-In this mode the cockpit keeps a target direction for the ship (`TargetControlData`, also what
-the game sends to the server), and the gyroscopes steer the ship to it. Straight after the
-cockpit updates the target, auto-level rolls it towards wings-level, keeping where the nose
-points. It moves a share of the way each tick (about 6 × strength per second, so roughly
-instant); the gyroscopes then roll the ship there as they would for your own input.
+The cockpit keeps a target direction for the ship (`TargetControlData`) and the gyroscopes steer
+to it. Straight after the cockpit updates the target, auto-level swings it towards wings-level,
+keeping where the nose points, by a share each tick (about 6 x strength per second).
 
 ### Character with jetpack
 
-The game sends your character's movement keys as "inputs" (how hard each is pressed;
-`ControlData`, sent to the server like a ship's). Every tick, after the game has sent them, when
-you're flying with the jetpack and not rolling, auto-level sets the roll input itself: a full
-roll key press when you're about 19° off level (× strength), less and less as you come upright,
-nothing when level. Your other keys are passed on unchanged. As soon as you roll yourself, land,
-or switch auto-level off, the game gets exactly your own keys back.
+The game sends your character's movement keys as "inputs" (how hard each is pressed). After the
+game has sent them (`ComposeRecoilControlInput`), when you fly with the jetpack, in gravity, and
+are not rolling, auto-level sets the roll input itself: a full roll key press at about 19 degrees
+off level (x strength), less and less as you come upright, nothing when level. Everything else is
+passed on unchanged. When you roll yourself, land or switch it off, the game gets exactly your
+own input back. It does nothing on the tick when a weapon's recoil was added.
+
+### Why the HUD says what it says
+
+Once a second `AutoLevel.Tick` sets the green box: **AUTO-LEVEL ON**, or
+**AUTO-LEVEL ON - (reason)** when it has not turned the ship for a second. The reasons are
+"not flying a ship or jetpack", "no gravity here" and "nose straight up or down". Each reason is
+also written to the log when it changes.
 
 ## Safe landing
 
-Every height above the ground has a safe descent speed: the touchdown speed (7 mph, about
-3 m/s) at the ground, and above it the fastest descent that can still be slowed to the
-touchdown speed by the time you're down, braking at the set rate (2 m/s²):
-`v = sqrt(touchdown² + 2 × braking × height)`. That gives about 14 mph at 10 m, 31 mph at 50 m
+*File: `Game/SafeLanding.cs`. Hooks: `CockpitInputHandlerComponent.UpdateRotationData`,
+`ComputeReticlePositioning` and `UpdateControlData` (after); `Scene.Tick` and
+`CockpitInputHandlerComponent.Deactivate` (before).*
+
+Every height above the ground has a safe descent speed: the touchdown speed (7 mph, about 3 m/s,
+by default) at the ground, and above it the fastest descent that can still be slowed to the
+touchdown speed by the time you are down, braking at the set rate (2 m/s squared by default):
+`v = sqrt(touchdown^2 + 2 x braking x height)`. That gives about 14 mph at 10 m, 31 mph at 50 m
 and 45 mph at 100 m. The altimeter measures from the cockpit, so the last 3 m count as "on the
-ground".
+ground". The touchdown speed is kept in miles per hour; the sums are in metres per second.
 
-The touchdown speed is kept in miles per hour (`settings.txt`) and shown in your speedometer's
-unit, using the game's own speed converter (`Game/SpeedUnits.cs`); the sums are done in metres
-per second.
+How it works, step by step:
 
-1. Ten times a second, the ground altimeter's height reading is handed to safe landing, with
-   the ship's position and which way is down (towards the planet's centre).
-2. Every game tick while you're in the cockpit (on your PC), just before your PC's world
-   ticks - the same point where your own key presses take effect, so the change is used and
-   sent to the server like a key press (a change made inside the game's per-tick work isn't
-   sent) - safe landing looks at the
-   cockpit's "movement" value: which thrust keys you're pressing, in the ship's own frame, the
-   value the game uses for thrust and sends to the server. It reads the ship's velocity and
-   works out how fast you're coming down.
-3. What's compared with the safe speed depends on how steeply you're coming down. Steeply
-   (more than about 30° below level), it's your whole speed, as on the speedometer, and the
-   direction it works against is the way you're moving; nearly level, it's only the downward
-   part; in between, a smooth blend. (A tilted ship holding "down" slides along its own
-   "down", so without this the speedometer would read well above the limit.)
-   The speed is lightly smoothed (about a fifth of a second), because on a server the
-   ship's speed as seen from your PC jumps a little from reading to reading. The safe speed
-   is read for where you'll be about half a second from now. Then two separate jobs:
-   - **Going down.** While you hold "down", only part of that key is let through: all of it
-     when you're far under the safe speed, less and less as you near it, none at it. So speed
-     can't build faster than the brakes could undo, however strong the down thrusters are.
-     It follows your own key exactly, so it adds no sideways push.
-   - **Braking.** Over the safe speed, it thrusts against your motion in proportion to how
-     far over you are, plus a "hold" part that builds up slowly until it's what this ship
-     needs to stay at the safe speed (whatever its weight, thrusters or dampener setting).
-     At low speed it brakes straight up rather than against the direction of travel, which
-     is too uncertain there and would push the ship sideways.
-4. The moment it isn't needed, your own value is put back exactly. If you press or release a
-   key meanwhile, that's noticed and used.
+1. About ten times a second the ground altimeter hands over a reading: height, position, which
+   way is down, and speed. It is one small read-only snapshot, shared safely between threads.
+2. The three "after" hooks only note which ship you are flying and what the cockpit just wrote for
+   your keys. They change nothing (a change made inside the game's per-tick work would not be
+   passed on to the server).
+3. Just **before your PC's world ticks** (`Scene.Tick`, your PC's scene only, the same point where
+   your own key presses take effect) safe landing looks at the cockpit's "movement" value: which
+   thrust keys you press, in the ship's own frame (`ControlData.Movement`). That is the value the
+   game uses for thrust and sends to the server.
+4. It works out how fast you come down. Steeply (more than about 30 degrees below level) it is
+   your whole speed, as on the speedometer, and braking works against the way you move. Nearly
+   level, only the downward part counts. In between, a smooth blend. The speed is lightly
+   smoothed (about a fifth of a second), because on a server it jumps a little between readings.
+   The safe speed is read for where you will be 0.6 seconds from now.
+5. Two jobs follow:
+   - **Going down.** While you hold "down", only part of that key gets through: all of it when far
+     under the safe speed, less and less as you near it, none at it. It is cut back at once and
+     let back gently. It uses your own key's direction, so it adds no sideways push.
+   - **Braking.** Over the safe speed it thrusts against your motion in proportion to how far over
+     you are, plus a slowly learned "hold" part, until the ship stays at the safe speed. Level
+     ships brake along one axis only, because any thrust on an axis switches the game's inertia
+     dampeners off for that axis.
+6. The adjusted value is written back into the ship's `ControlData` (movement only; rotation is
+   left as it was). The moment it is not needed, or you leave the seat (`Deactivate`), or the
+   cockpit stops reporting for 0.3 seconds, your own value is put back.
 
-Nothing is stored in the ship or your save. Because it works through the same value your keys
-set, it behaves the same in single player, when hosting and on dedicated servers, and the
-server doesn't need the plugin.
+It works only on the ship you are flying, on your PC. Because it goes through the same value
+your keys set, it behaves the same in single player, when hosting and on a server. As far as the
+plugin's code shows, nothing is stored in the ship or your save: the value is a live control
+input. (This is the code's design; the game's save format was not inspected.)
 
-**Why not a toolbar slot?** The game saves each toolbar slot into your world as "this block
-setting on that block", and runs it on the server. A slot for a setting the game doesn't have
-could stop the world loading for anyone without the plugin, so safe landing uses a key and
-the Settings → Plugins tab instead.
+While you are low and coming down it writes about three diagnostic lines a second to the log
+(heights, speeds and key values only). It stops after 3000 lines per game session so the log
+cannot grow without limit.
+
+**Why not a toolbar slot?** The game saves each toolbar slot into your world, and a slot for a
+setting the game does not have could stop the world loading for anyone without the plugin. So
+safe landing uses a key and the Settings > Plugins tab.
 
 ## The compass
 
-Every frame while the HUD is showing, just after the game draws its GPS markers, the compass
-reads where the camera is pointing. In the planet's own frame (where the north pole is "up",
-the same frame Planet Maps uses) it works out north and east along the ground below you, and
-the heading is the angle of your view between them. The strip of marks and letters is drawn
-once; about 60 times a second it is only slid sideways, which costs almost nothing. With no
-fresh reading for a quarter of a second (HUD hidden, paused), it hides. It also hides while a
-game screen is open: the game keeps a list of the screens that show the mouse pointer
-(control panel, inventory, Escape menu...), and the compass hides while that list isn't empty.
+*File: `Game/Compass.cs`. Hook: `GPSMarkerRenderSessionComponent.DrawHUDMarkers` (after).*
+
+Every frame the HUD shows, just after the game draws its GPS markers, the plugin reads where the
+camera points. In the planet's own frame (north pole is "up") it works out north and east along
+the ground below you; the heading is the angle of your view between them. It stores two numbers
+(heading, time). Looking straight up or down keeps the last heading; at a pole it shows nothing.
+
+The strip of marks and letters is drawn once (on the screen thread, in the game's overlay layer)
+and then simply slid sideways about 60 times a second. With no fresh reading for a quarter of a
+second (HUD hidden, paused) it hides. It also hides while the game's list of screens that show the
+mouse pointer is not empty (inventory, control panel, Escape menu ...) and when the game's HUD
+switch is off. It is created the first time it is needed and tried again every two seconds if
+the screen layer is not ready.
 
 ## The keys
 
-The keys are read from the game's raw input, the same way the game reads keys. A tap (pressed
-and released within 3 seconds) switches its feature on or off. Held for 3 seconds, or after
-clicking the key's button on the Settings → Plugins tab, the next key pressed becomes the new key (keys already
-held are ignored, Esc cancels, and a key already used by the other feature is refused). Keys
-are saved in `settings.txt`.
+*File: `Game/Keys.cs`. No hook: it subscribes to the game's `InputDeviceManager.OnBeforeProcessInput`
+event, once the game's input is ready, and unsubscribes in `Dispose`.*
+
+Each input frame it checks whether the two keys are down. A **tap** (released before 3 seconds)
+switches the feature on or off; the switch is done on the game's thread, and skipped while a text
+box has the keyboard. **Held for 3 seconds**, or after clicking the key's button on the Settings >
+Plugins tab, the HUD asks for a new key: the next key newly pressed becomes the key (keys already
+held are ignored, Esc cancels, and a key used by the other feature is refused). It is saved
+straight away.
 
 ## Plugin settings
 
-Each time the game makes its Settings screen (`OptionsScreen`), right after it has built its
-six tabs, the plugin adds a seventh, **Plugins**, to the same tab strip. The game shows the
-selected tab's contents in its own content area, so the plugin's page sits exactly where the
-others do. The page is built the way the game's own tabs are (checked against the game's code):
-each row is the game's description wrapper, a name on the left with the game's text style, and
-the game's own on/off switch, slider (with - and + buttons) or wide button on the right, with
-the spacing and column widths taken from the game's resources. Pointing at a row shows its
-explanation in the game's description area. Settings are saved as you change them, so the
-game's Apply button isn't involved. If a game update renames the switch, plain tick boxes are
-used instead.
+*File: `Game/PluginSettingsTab.cs`, `Game/FlightSettingsPage.cs`. Hook: `OptionsScreen` constructor (after).*
 
-The tab is shared: plugins by the same author each add a section to one list that .NET keeps
-in memory while the game runs (it's never written anywhere). Whichever plugin gets there first
-adds the tab; the others only add their section, so there is only ever one Plugins tab.
+Each time the game makes its Settings screen, right after it has built its own tabs, the plugin
+adds a **Plugins** tab to the same tab strip. The page is built the way the game's own tabs are:
+the game's description wrapper, text styles, on/off switch, slider and wide buttons, with the
+spacing taken from the game's resources. Pointing at a row shows its explanation in the game's
+description area. Changes are saved as you make them (sliders a moment after you stop moving).
+If a game update renames the game's switch, plain tick boxes are used instead.
 
-## Settings
+The tab is shared: plugins by the same author each add a section to one list that .NET keeps in
+memory while the game runs (`AppDomain` data, never written anywhere). Whichever plugin gets
+there first adds the tab; the others only add their section.
 
-`%APPDATA%\SpaceEngineers2\ImprovedFlightControls\settings.txt` (all of it can be changed on the
-Settings → Plugins tab instead):
+## Settings and what is written
+
+`%APPDATA%\SpaceEngineers2\ImprovedFlightControls\settings.txt` is read once, the first time a
+setting is needed (files over 4 KB are ignored; every value is range-checked; anything odd is
+skipped). It is rewritten in full on every change, through a temporary file that is then swapped
+in. You can edit it with the game closed:
 
 | Line | Default | Meaning |
 |---|---|---|
@@ -177,12 +260,16 @@ Settings → Plugins tab instead):
 | `autolevel_strength=1.0` | 1.0 | How firmly it levels, 0.2 (gentle) to 2 (firm). |
 | `safelanding=off` | off | Safe landing on or off. |
 | `safelanding_key=Keyboard::I` | I | Safe landing's key. |
-| `safelanding_touchdown_mph=7` | 7 | Descent speed at the ground, in miles per hour, 2 to 34 (7 mph is about 3 m/s or 11 km/h). |
-| `safelanding_braking=2` | 2 | Higher up, it allows only descent speeds it can slow down from at this rate before the ground, 1 to 8 m/s². |
+| `safelanding_touchdown_mph=7` | 7 | Descent speed at the ground, in miles per hour, 2 to 34. |
+| `safelanding_braking=2` | 2 | Rate (m/s squared, 1 to 8) it assumes it can slow down at. |
 | `compass=on` | on | The line compass. |
+
+The log (`ImprovedFlightControls_<date>_<time>_<id>.log`) is written by `SE2Core/Log.cs`: lines
+are queued by any thread and written once a second by the pump. Folder paths are replaced by
+`%APPDATA%`, `%LOCALAPPDATA%` or `%USERPROFILE%` before they are written.
 
 ## When the game updates
 
-Every part of the game the plugin relies on is checked at start-up. If an update renames or
-removes something, only the feature that needs it switches off, the log says why, and the game
-carries on normally.
+Every part of the game the plugin relies on is checked at start-up, and the log has a "Reference
+check" line and one ON/OFF line per feature. If an update renames or removes something, only the
+feature that needs it switches off, the log says why, and the game carries on normally.

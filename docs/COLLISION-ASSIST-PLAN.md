@@ -1,4 +1,9 @@
-# Collision Assist: plan (now part of Improved Flight Controls)
+# Collision Assist: PLAN ONLY (not a feature)
+
+> **This is a design note for an idea. It is NOT built.** Improved Flight Controls 0.5.8 has no
+> collision detection, no warnings and no auto-brake, and nothing in this file describes
+> something you can use. It is kept as a record of the research. Everything below is
+> "planned" or "proposed".
 
 **Status:** planned, not built. A client plugin for the SE2 Plugin Loader, researched against
 game build 4.1.1.97.

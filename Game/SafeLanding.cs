@@ -309,12 +309,15 @@ internal static class SafeLanding
     // Once a second while you're low and coming down with safe landing on: the numbers it's working from, in
     // the log, to help track down problems. (Only heights and speeds - nothing personal.)
     private static long _nextDiagnose;
+    private static int _diagnoseLines;                  // lines written this session (capped, so the log can't grow without limit)
+    private const int MaxDiagnoseLines = 3000;
     private static void Diagnose(Reading r, float speed, float limit, Vector3 player)
     {
         long now = Environment.TickCount64;
-        if (now < _nextDiagnose || r.Ground > 400 || speed < 2)
+        if (now < _nextDiagnose || r.Ground > 400 || speed < 2 || _diagnoseLines >= MaxDiagnoseLines)
             return;                                 // only while you're actually coming down
         _nextDiagnose = now + 300;                  // about three lines a second
+        _diagnoseLines++;
         const float Mph = (float)Settings.MphPerMs;
         float raw = r.Velocity is { } x ? x.Length() * Mph : float.NaN;
         Log.Write($"Safe landing: {r.Ground:0} m up, safe {limit * Mph:0} mph, speed {speed * Mph:0} mph smoothed ({raw:0} last reading), "
@@ -356,7 +359,7 @@ internal static class SafeLanding
             return null;
         }
         // Your velocity: worked out from how far the ship actually moved between the altimeter's
-        // readings, smoothed over about half a second. If that isn't there yet, the game's own
+        // readings, smoothed over about a fifth of a second. If that isn't there yet, the game's own
         // figures.
         if ((r.Smooth ?? r.Velocity ?? r.HudVelocity ?? shipVelocity) is not { } v || !float.IsFinite(v.X))
             return null;

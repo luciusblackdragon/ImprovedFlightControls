@@ -1,39 +1,92 @@
 # Privacy and security
 
+This page was checked against every source file of version 0.5.8, including the shared `SE2Core`
+folder. It says what the plugin reads, writes and changes, and what it never does.
+
+## A note first
+
+A plugin is code that runs inside the game with the same access to your PC as any program you
+start. Nothing on this page replaces trust: only run plugins from sources you trust, and read the
+source if you are unsure. This plugin's source is small and in this repository.
+
 ## What it reads
 
-| What | Why |
-|---|---|
-| Your height above the ground beneath you | For the ground altimeter. |
-| The orientation, gravity and turn rate of the ship you're piloting | For auto-level. |
-| The position and speed of the ship you're flying | For safe landing (is it coming down too fast for its height?). |
-| Which way the camera is pointing, and where you are on the planet | For the compass. |
-| The keyboard (only whether the plugin's two keys, or a new one while you're changing a key, are pressed) | For the keys. |
+| What | Where from | Why |
+|---|---|---|
+| Your height above the ground, your position and speed | The game's physics and the ship you are flying | Ground altimeter and safe landing |
+| The ship's orientation, gravity and turn rate (and your character's, on a jetpack) | The game | Auto-level |
+| Which way the camera points and where you are on the planet | The game | Compass |
+| Whether the plugin's two keys are pressed (or, while you change a key, which key you press) | The game's input system | Keys |
+| Your speed unit (m/s, km/h, mph) | The game's speedometer converter | Showing speeds in your unit |
+| `settings.txt` | Its own folder | Settings |
+| The plugin's own `.dll` file (read-only) | Where the plugin is installed | A start-up check that the game still has every part the plugin uses |
 
-It reads these from the game's memory on your PC. Nothing is stored apart from the files below.
+All of this is read from the game's memory on your PC. It does not read your name, Steam id,
+chat, other players, server addresses, or anything about your PC (no user name, machine name or
+hardware). It does not read the clipboard or other programs.
 
 ## What it changes
 
-- Only while auto-level is on: it adds a levelling turn to the same "how fast to turn" value
-  your cockpit (or jetpack) sends, exactly as if you were steering a little yourself.
-- Only while safe landing is on and you'd come down too fast: it eases off your "down" thrust
-  key and presses "up", in the same value your cockpit's keys set. Nothing is stored in the
-  ship or the save.
-- It adds a **Plugins** tab to the game's Settings screen and its own readouts to the screen.
+- **Auto-level (only while on):** adds a levelling turn to the "how fast to turn" value your
+  cockpit sends (or the jetpack roll input), as if you were steering a little yourself.
+- **Safe landing (only while on, and only when you would come down too fast):** turns down your
+  "down" thrust key and presses "up", in the same movement value your keys set. Your own value is
+  put back as soon as it is not needed.
+- It adds a **Plugins** tab to the Settings screen and its own readouts and compass to the screen.
 
-Nothing else in the game is changed. Game files, saves and content are never touched. The
-settings tab shared between plugins is a list in memory only; it's never written anywhere.
+Nothing else in the game is changed. It does not edit game files or your saves, and as far as
+the code shows nothing it changes is stored in a ship or a save (these are live control values).
 
 ## What it writes
 
-| File | What's in it |
+Only to `%APPDATA%\SpaceEngineers2\ImprovedFlightControls\`:
+
+| File | What is in it |
 |---|---|
-| `%APPDATA%\SpaceEngineers2\ImprovedFlightControls\settings.txt` | The plugin's settings and keys (listed in [How it works](HOW-IT-WORKS.md#settings)). Small, checked when read: odd values are ignored. |
-| `%APPDATA%\SpaceEngineers2\ImprovedFlightControls\ImprovedFlightControls_*.log` | Which features are on, and errors. No ship, player or place names; your Windows user name is replaced by `%USERPROFILE%`. The last 10 are kept. |
+| `settings.txt` | The settings and keys (see [How it works](HOW-IT-WORKS.md#settings-and-what-is-written)). About 200 bytes. Saved through a temporary file (`settings.txt.tmp`) that is swapped in. |
+| `ImprovedFlightControls_<date>_<time>_<id>.log` | Which features are on or off, errors, and short notes such as "Safe landing switched on". While safe landing is easing a descent it also logs heights, speeds and key values (about 3 lines a second, at most 3000 lines per game session). |
+
+The `<id>` in the log name is the game's process number. The newest 10 logs are kept; older ones
+are deleted. The log holds no ship, player, server or place names. Any folder path that would
+contain your Windows user name is replaced by `%APPDATA%`, `%LOCALAPPDATA%` or `%USERPROFILE%`
+before a line is written, so a log can be shared. The settings file holds no personal data.
+
+## When it reads a file
+
+It reads `settings.txt`, and at start-up its own `.dll` (to check the game's parts, read-only, nothing is sent or stored). A file over 4 KB is ignored. Every value is checked (a number in
+range, or a key name of letters and digits starting with `Keyboard::` or `Mouse::`); a bad line
+is skipped. A file that cannot be read gives the default settings and a line in the log. The file
+name is fixed, so no name from outside can lead it to another file.
+
+## What it sends to a game server
+
+Nothing of its own. It has no network code. The only link to a server is the game's own: the
+control values it adjusts (thrust keys, turn rate, jetpack roll) are sent by the game exactly as
+if you had pressed the keys, with values in the normal range. The plugin does not send anything
+else, and a server does not need the plugin.
 
 ## What it never does
 
-- No internet or network access of its own. Nothing is uploaded or shared.
-- No personal data, telemetry or analytics.
+I searched all the source (including `SE2Core`) for network, process, file, registry, clipboard,
+user and machine information, reflection by name from files, and code loading. Result:
 
-The released DLL contains no paths from the PC it was built on.
+- **No internet or network access.** No HTTP, sockets, listeners or downloads. Nothing is uploaded.
+- **No personal data, telemetry or analytics.** No user name, Steam id, player names, chat or
+  server addresses are read or stored.
+- **No starting other programs, and no clipboard.**
+- **No loading of code or data from files.** The settings file is only numbers, on/off words and
+  key names. No reflection runs from file contents.
+- **No changes to game files or saves.**
+
+The Release build contains no paths from the PC that built it (no user name or folders).
+
+## Things worth knowing (not problems)
+
+- The game's own hooks: the plugin patches game methods with Harmony. All of its hooks only run
+  before or after the game's code and cannot skip it. Errors in the plugin's hooks are caught and
+  logged; a feature that keeps failing switches itself off.
+- The shared **Plugins** tab: plugins from the same author share a list in the game's memory
+  (never written to disk) so they can add sections to one tab. Any code in the game process can
+  read that list, as it can read anything else in the process; that is how plugins work.
+- Timers that draw the compass and the HUD boxes run on the game's screen thread and are not
+  stopped when the plugin unloads, because the game only unloads plugins when it exits.

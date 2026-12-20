@@ -119,6 +119,7 @@ internal static class AutoLevel
     }
 
 
+    /// <summary>Tap of the auto-level key, or its switch on the settings page (game thread). Not saved between games.</summary>
     public static void Toggle()
     {
         _on = !_on;
@@ -185,6 +186,7 @@ internal static class AutoLevel
         return (block, grid, Vector3.Normalize(-gravity.GravitySum));
     }
 
+    /// <summary>Notes that auto-level just turned the ship (clears the "why not" reason).</summary>
     private static void Steered()
     {
         _waiting = null;

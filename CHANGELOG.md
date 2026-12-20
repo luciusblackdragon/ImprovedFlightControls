@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.9
+
+- Hardening from a full security review (nothing you will see in play): settings are now
+  saved to a spare file and swapped in, so a crash mid-save cannot damage them; an error in
+  the once-a-second check can no longer reach the game; the safe-landing diagnostic lines
+  in the log are capped.
+- Documentation rewritten and checked line by line against the code.
+
 ## 0.5.8
 
 - **Fixed: safe landing could go on believing "down" was still held after you let go**, if you
