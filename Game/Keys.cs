@@ -44,6 +44,11 @@ internal static class Keys
         public required Action<string> Save;
         public required DigitalInput Fallback;       // used if the saved name isn't a key
         public required Action Tap;                  // runs on the game's thread
+        // A second key that also counts, but only while the default key is in use. Used for the
+        // zoom key: the game knows two different \ keys (the US one next to Enter, and the UK
+        // one next to left Shift), so the default zoom key is either of them.
+        public string? DefaultName;
+        public DigitalInput? DefaultPartner;
         public string Name = "";
         public DigitalInput Input;
         public long DownSince = -1;                  // when it went down (-1 = up)
@@ -66,6 +71,7 @@ internal static class Keys
     {
         Label = "ZOOM", Current = () => Settings.ZoomKey, Save = Settings.SetZoomKey,
         Fallback = KeyboardInputs.OemBackSlash, Tap = CockpitZoom.Reset,
+        DefaultName = Settings.DefaultZoomKey, DefaultPartner = KeyboardInputs.Oem102,
     };
 
     private static readonly Binding[] All = { Level, Landing, Zoom };
@@ -148,6 +154,8 @@ internal static class Keys
         {
             var key = Resolve(b);
             bool down = key.Id.GenericClass == GenericDeviceClass.Mouse ? dm.Mouse?.GetDigitalState(key) == true : keyboard.GetDigitalState(key);
+            if (!down && b.DefaultPartner is { } partner && b.Name == b.DefaultName)
+                down = keyboard.GetDigitalState(partner);
 
             if (down && b.DownSince < 0)
             {

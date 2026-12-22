@@ -60,7 +60,7 @@ you do not get two.
 |---|---|---|
 | **O** | Tap: auto-level on or off. | Hold it for 3 seconds, then press the new key (Esc cancels). Or use the button in Settings > Plugins. |
 | **I** | Tap: safe landing on or off. | The same way. |
-| **\\** | In a cockpit: hold it and turn the mouse wheel to zoom in (wheel forward) or out (wheel back). Tap it to go back to normal view. | The same way (hold it for 3 seconds without turning the wheel). |
+| **\\** | Either \\ key (next to Enter, or next to left Shift on UK keyboards). In a cockpit: hold it and turn the mouse wheel to zoom in (wheel forward) or out (wheel back). Tap it to go back to normal view. | The same way (hold it for 3 seconds without turning the wheel). |
 
 The keys do nothing while you are typing in a text box. A key already used by another of the
 plugin's features is refused. The HUD tells you what happened ("AUTO-LEVEL ON", "PRESS NEW AUTO-LEVEL KEY (Esc cancels)",

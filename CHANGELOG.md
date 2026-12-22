@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.1
+
+- Cockpit zoom: the default zoom key now works on UK keyboards too. Either \\ key counts
+  (the one next to Enter, or the one next to left Shift).
+
 ## 0.7.0
 
 - **New: cockpit zoom.** In a cockpit, hold **\\** and turn the mouse wheel to magnify the
