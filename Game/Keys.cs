@@ -3,7 +3,7 @@
 // -------------------------------------------------------------------------------------
 // IN PLAIN ENGLISH
 //   Three keys, all changeable:
-//     O  auto-level on/off
+//     [  auto-level on/off
 //     I  safe landing on/off
 //     \  cockpit zoom: HOLD it and turn the mouse wheel to zoom in and out; TAP it to go
 //        back to normal view (see Game\CockpitZoom.cs)
@@ -58,7 +58,7 @@ internal static class Keys
     public static readonly Binding Level = new()
     {
         Label = "AUTO-LEVEL", Current = () => Settings.LevelKey, Save = Settings.SetLevelKey,
-        Fallback = KeyboardInputs.O, Tap = AutoLevel.Toggle,
+        Fallback = KeyboardInputs.OemOpenBrackets, Tap = AutoLevel.Toggle,
     };
 
     public static readonly Binding Landing = new()

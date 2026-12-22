@@ -310,7 +310,7 @@ in. You can edit it with the game closed:
 
 | Line | Default | Meaning |
 |---|---|---|
-| `autolevel_key=Keyboard::O` | O | Auto-level's key (the game's key names). |
+| `autolevel_key=Keyboard::OemOpenBrackets` | [ | Auto-level's key (the game's key names). |
 | `autolevel_strength=1.0` | 1.0 | How firmly it levels, 0.2 (gentle) to 2 (firm). |
 | `safelanding=off` | off | Safe landing on or off. |
 | `safelanding_key=Keyboard::I` | I | Safe landing's key. |

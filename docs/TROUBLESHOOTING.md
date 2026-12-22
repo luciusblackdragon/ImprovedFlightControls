@@ -50,7 +50,7 @@ replaced by `%APPDATA%`, so it is safe to share when you report a problem.
 
 ## Auto-level does nothing
 
-- Check the log says `Auto-level switched on.` (it always starts off each game: tap **O**, or
+- Check the log says `Auto-level switched on.` (it always starts off each game: tap **[**, or
   switch it on in Settings > Plugins).
 - It needs gravity: it does nothing in space.
 - A ship with no working gyroscopes cannot turn.

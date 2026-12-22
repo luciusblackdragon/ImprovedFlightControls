@@ -8,7 +8,7 @@ What you get:
 | Feature | What you see and do |
 |---|---|
 | **Ground altimeter** | The game's altimeter shows your height above sea level. This adds an amber **GROUND** readout under it with your height above the real ground, and a small **SEA LEVEL** label so the two cannot be mixed up. |
-| **Auto-level** | Tap **O** and the game keeps your ship (or you, on a jetpack) wings-level in gravity, a planet's or a station's. You still control pitch and turning. |
+| **Auto-level** | Tap **[** and the game keeps your ship (or you, on a jetpack) wings-level in gravity, a planet's or a station's. You still control pitch and turning. |
 | **Safe landing** | Tap **I** and you cannot come down faster than is safe for your height. Only your **vertical (downward) speed** is limited; forward and sideways speed never is. It gets slower the lower you are, down to a gentle touchdown. Your own thrusters do the braking. |
 | **Cockpit zoom** | In a cockpit, hold **\\** and turn the mouse wheel to magnify the view up to 8x, in first or third person. Tap **\\** to go back to normal. |
 | **Compass** | A strip across the top of the screen near a planet or moon shows which way you are looking (N, NE, E ... and the exact heading). |
@@ -58,7 +58,7 @@ you do not get two.
 
 | Key | What it does | How to change it |
 |---|---|---|
-| **O** | Tap: auto-level on or off. | Hold it for 3 seconds, then press the new key (Esc cancels). Or use the button in Settings > Plugins. |
+| **[** | Tap: auto-level on or off. | Hold it for 3 seconds, then press the new key (Esc cancels). Or use the button in Settings > Plugins. |
 | **I** | Tap: safe landing on or off. | The same way. |
 | **\\** | Either \\ key (next to Enter, or next to left Shift on UK keyboards). In a cockpit: hold it and turn the mouse wheel to zoom in (wheel forward) or out (wheel back). Tap it to go back to normal view. | The same way (hold it for 3 seconds without turning the wheel). |
 
@@ -115,11 +115,11 @@ left and right) are always yours.
 
 1. Sit in a cockpit, or fly as a character with the jetpack, where there is gravity: near a
    planet or moon, or inside the range of a station's gravity generators.
-2. Tap **O**. A green **AUTO-LEVEL ON** box appears under the GROUND readout.
+2. Tap **[**. A green **AUTO-LEVEL ON** box appears under the GROUND readout.
 3. The ship rolls back upright and stays there.
 4. Roll yourself whenever you like. It lets go while you roll and, like a rubber band, rolls
    straight back to level when you let go.
-5. Tap **O** again to switch it off.
+5. Tap **[** again to switch it off.
 
 If the box says **AUTO-LEVEL ON - (reason)**, it is on but cannot steer right now: "not flying a
 ship or jetpack", "no gravity here" or "nose straight up or down" (with the nose nearly vertical

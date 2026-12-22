@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.2
+
+- Auto-level's default key is now **[** instead of **O**. If you already changed the key, your
+  choice is kept.
+
 ## 0.7.1
 
 - Cockpit zoom: the default zoom key now works on UK keyboards too. Either \\ key counts

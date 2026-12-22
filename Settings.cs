@@ -4,7 +4,7 @@
 // IN PLAIN ENGLISH
 //   %APPDATA%\SpaceEngineers2\ImprovedFlightControls\settings.txt holds lines like:
 //
-//     autolevel_key=Keyboard::O        the key that switches auto-level on and off
+//     autolevel_key=Keyboard::OemOpenBrackets the key that switches auto-level on and off
 //     autolevel_strength=1.0           how firmly it levels (0.2 = gentle .. 2 = firm)
 //     safelanding=off                  safe landing on or off (remembered between games)
 //     safelanding_key=Keyboard::I      the key that switches safe landing on and off
@@ -34,7 +34,7 @@ namespace ImprovedFlightControls;
 
 internal static class Settings
 {
-    public const string DefaultLevelKey = "Keyboard::O";
+    public const string DefaultLevelKey = "Keyboard::OemOpenBrackets";
     public const string DefaultLandingKey = "Keyboard::I";
     public const string DefaultZoomKey = "Keyboard::OemBackSlash";
     private const int MaxFileBytes = 4096;
