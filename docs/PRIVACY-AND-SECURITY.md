@@ -32,6 +32,10 @@ hardware). It does not read the clipboard or other programs.
 - **Safe landing (only while on, and only when you would come down too fast):** turns down your
   "down" thrust key and presses "up", in the same movement value your keys set. Your own value is
   put back as soon as it is not needed.
+- **Cockpit zoom (only while zoomed in a cockpit):** narrows your camera's field of view with
+  the game's own temporary-zoom setting, and puts it back when you zoom out or leave the seat.
+  While you hold the zoom key in a cockpit, the mouse wheel's two game actions (third-person
+  camera distance, toolbar step) are held back. Nothing is saved.
 - It adds a **Plugins** tab to the Settings screen and its own readouts and compass to the screen.
 
 Nothing else in the game is changed. It does not edit game files or your saves, and as far as

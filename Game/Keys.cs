@@ -2,11 +2,15 @@
 // Game\Keys.cs - the plugin's keys (tap to switch, hold to change the key)
 // -------------------------------------------------------------------------------------
 // IN PLAIN ENGLISH
-//   Two keys, both changeable:
+//   Three keys, all changeable:
 //     O  auto-level on/off
 //     I  safe landing on/off
+//     \  cockpit zoom: HOLD it and turn the mouse wheel to zoom in and out; TAP it to go
+//        back to normal view (see Game\CockpitZoom.cs)
 //
 //   TAP a key: its feature switches on or off, and the flight HUD says which.
+//   (The zoom key is different: turning the wheel while it is held zooms, and then
+//   letting it go is not a tap.)
 //   HOLD it for 3 seconds: the HUD says "PRESS NEW ... KEY". Press any key and that becomes
 //   the key (saved straight away). Esc cancels. The settings page can start the same
 //   "press the new key" step with a button.
@@ -58,7 +62,16 @@ internal static class Keys
         Fallback = KeyboardInputs.I, Tap = SafeLanding.Toggle,
     };
 
-    private static readonly Binding[] All = { Level, Landing };
+    public static readonly Binding Zoom = new()
+    {
+        Label = "ZOOM", Current = () => Settings.ZoomKey, Save = Settings.SetZoomKey,
+        Fallback = KeyboardInputs.OemBackSlash, Tap = CockpitZoom.Reset,
+    };
+
+    private static readonly Binding[] All = { Level, Landing, Zoom };
+
+    /// <summary>Is the zoom key held down right now? (Read by Game\CockpitZoom.cs on the game's thread.)</summary>
+    public static bool ZoomHeld => Interlocked.Read(ref Zoom.DownSince) >= 0;
 
     private static Feature _feature = null!;
     private static bool _hooked;
@@ -84,7 +97,7 @@ internal static class Keys
             return;
         input.DeviceManager.OnBeforeProcessInput += OnInput;
         _hooked = true;
-        Log.Write($"Keys ready (auto-level {Settings.Short(Settings.LevelKey)}, safe landing {Settings.Short(Settings.LandingKey)}).");
+        Log.Write($"Keys ready (auto-level {Settings.Short(Settings.LevelKey)}, safe landing {Settings.Short(Settings.LandingKey)}, zoom {Settings.Short(Settings.ZoomKey)}).");
     });
 
     public static void Unhook()
@@ -138,9 +151,13 @@ internal static class Keys
 
             if (down && b.DownSince < 0)
             {
-                b.DownSince = now;
+                Interlocked.Exchange(ref b.DownSince, now);
                 b.HoldHandled = false;
             }
+            // Zoom key held: the mouse wheel zooms. Once the wheel has been used, letting go is
+            // not a tap, and holding on doesn't start "press the new key".
+            if (down && b == Zoom && CockpitZoom.OnWheel(dm))
+                b.HoldHandled = true;
             else if (down && !b.HoldHandled && now - b.DownSince >= HoldToChangeMs)
             {
                 b.HoldHandled = true;
@@ -150,7 +167,7 @@ internal static class Keys
             else if (!down && b.DownSince >= 0)
             {
                 bool tap = !b.HoldHandled;
-                b.DownSince = -1;
+                Interlocked.Exchange(ref b.DownSince, -1);
                 if (tap)
                     WhenNotTyping(b.Tap);
             }

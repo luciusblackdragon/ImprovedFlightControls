@@ -14,6 +14,8 @@
 //     safelanding_braking=2            how gently it slows your descent (m/s², 1..8): higher up
 //                                      it allows only descent speeds it can brake from at this rate
 //     compass=on                       the line compass across the top of the screen
+//     zoom_key=Keyboard::OemBackSlash  the key you hold while turning the mouse wheel to zoom
+//                                      in a cockpit (tap it to go back to normal view)
 //
 //   Every setting can also be changed in game, on the plugin's settings page; keys can also
 //   be changed by holding the key for 3 seconds and then pressing the new one.
@@ -23,7 +25,8 @@
 //   you - only these settings. It is saved by writing a temporary file and swapping it in, so
 //   a crash in the middle of saving cannot leave a half-written settings.txt.
 //
-//   Auto-level's on/off is NOT saved (it always starts off); everything above is.
+//   Auto-level's on/off and the zoom are NOT saved (they always start off); everything
+//   above is.
 // =====================================================================================
 using System.Globalization;
 
@@ -33,6 +36,7 @@ internal static class Settings
 {
     public const string DefaultLevelKey = "Keyboard::O";
     public const string DefaultLandingKey = "Keyboard::I";
+    public const string DefaultZoomKey = "Keyboard::OemBackSlash";
     private const int MaxFileBytes = 4096;
 
     private static readonly object Lock = new();       // guards the values below (UI and game threads both use them)
@@ -45,6 +49,7 @@ internal static class Settings
     private static string _landingKey = DefaultLandingKey;
     private static double _touchdownMph = 7;
     private static bool _compass = true;
+    private static string _zoomKey = DefaultZoomKey;
 
     /// <summary>Called with a short message when the file can't be read or written.</summary>
     public static Action<string>? Problem;
@@ -67,6 +72,7 @@ internal static class Settings
     /// <summary>Safe landing's touchdown speed, in miles per hour (the unit it's kept in).</summary>
     public static double LandingTouchdownMph { get { Load(); lock (Lock) return _touchdownMph; } }
     public static bool Compass { get { Load(); lock (Lock) return _compass; } }
+    public static string ZoomKey { get { Load(); lock (Lock) return _zoomKey; } }
 
     public static void SetLevelKey(string key) { if (IsKeyName(key)) Change(() => _levelKey = key); }
     public static void SetLandingKey(string key) { if (IsKeyName(key)) Change(() => _landingKey = key); }
@@ -75,6 +81,7 @@ internal static class Settings
     public static void SetLandingBraking(double v) => Change(() => _braking = Math.Clamp(Math.Round(v, 1), 1, 8));
     public static void SetLandingTouchdownMph(double v) => Change(() => _touchdownMph = Math.Clamp(Math.Round(v, 1), 2, 34));
     public static void SetCompass(bool on) => Change(() => _compass = on);
+    public static void SetZoomKey(string key) { if (IsKeyName(key)) Change(() => _zoomKey = key); }
 
     /// <summary>Applies one change, saves the file and tells listeners. Called from any thread.</summary>
     private static void Change(Action set)
@@ -112,6 +119,7 @@ internal static class Settings
                         case "safelanding_touchdown_mph" when Number(value, 2, 34) is double v: _touchdownMph = v; break;
                         case "safelanding_braking" when Number(value, 1, 8) is double v: _braking = v; break;
                         case "compass": _compass = !value.Equals("off", StringComparison.OrdinalIgnoreCase); break;
+                        case "zoom_key" when IsKeyName(value): _zoomKey = value; break;
                     }
                 }
             }
@@ -150,7 +158,8 @@ internal static class Settings
                  + $"safelanding_key={_landingKey}\n"
                  + $"safelanding_touchdown_mph={_touchdownMph.ToString("0.#", c)}\n"
                  + $"safelanding_braking={_braking.ToString("0.#", c)}\n"
-                 + $"compass={(_compass ? "on" : "off")}\n";
+                 + $"compass={(_compass ? "on" : "off")}\n"
+                 + $"zoom_key={_zoomKey}\n";
         try
         {
             lock (SaveLock)

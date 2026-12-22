@@ -17,6 +17,8 @@
 //     Safe landing       a safe descent speed for every height above the ground, through
 //                        the cockpit's thrust input, from your PC (Game\SafeLanding.cs)
 //     Compass            line compass across the top of the screen (Game\Compass.cs)
+//     Cockpit zoom       hold the zoom key and turn the mouse wheel to magnify the view
+//                        while you pilot, first or third person (Game\CockpitZoom.cs)
 //     Keys               tap to switch, hold to change the key (Game\Keys.cs)
 //     Plugin settings    a Plugins tab in the game's Settings screen with this plugin's settings
 //                        (Game\PluginSettingsTab.cs, Game\FlightSettingsPage.cs)
@@ -29,7 +31,7 @@ namespace ImprovedFlightControls.Game;
 internal static class Hooks
 {
     public static Feature Ground = null!, Level = null!, LevelTarget = null!, LevelCharacter = null!,
-        Landing = null!, Station = null!, CompassFeature = null!, KeysFeature = null!, Menu = null!;
+        Landing = null!, Station = null!, CompassFeature = null!, Zoom = null!, KeysFeature = null!, Menu = null!;
 
     public static void Declare()
     {
@@ -42,7 +44,8 @@ internal static class Hooks
         // Safe landing needs the ground altimeter's height readings.
         Landing = Feature.Define("Safe landing", SafeLanding.Declare, Ground);
         CompassFeature = Feature.Define("Compass (top of screen)", Compass.Declare);
-        KeysFeature = Feature.Define("Keys (auto-level, safe landing)", Keys.Declare);
+        Zoom = Feature.Define("Cockpit zoom", CockpitZoom.Declare);
+        KeysFeature = Feature.Define("Keys (auto-level, safe landing, zoom)", Keys.Declare);
         Menu = Feature.Define("Plugin settings (Settings > Plugins tab)", PluginSettingsTab.Declare);
     }
 
@@ -58,5 +61,6 @@ internal static class Hooks
     {
         Keys.Tick();
         AutoLevel.Tick();
+        CockpitZoom.Tick();
     }
 }

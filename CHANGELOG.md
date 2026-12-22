@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.7.0
+
+- **New: cockpit zoom.** In a cockpit, hold **\\** and turn the mouse wheel to magnify the
+  view: 1.5x, 2x, 3x, 4x, 6x or 8x, in first or third person. Let go and the zoom stays; tap
+  **\\** to go back to normal. While the key is held, the wheel only zooms (the third-person
+  camera distance and the toolbar are left alone). It switches off by itself shortly after you
+  leave the seat. The key can be changed like the others, in Settings > Plugins or by holding it for
+  3 seconds.
+
 ## 0.6.1
 
 - **Auto-level now works at stations.** Coming in to a station with gravity, auto-level used to

@@ -10,6 +10,7 @@ What you get:
 | **Ground altimeter** | The game's altimeter shows your height above sea level. This adds an amber **GROUND** readout under it with your height above the real ground, and a small **SEA LEVEL** label so the two cannot be mixed up. |
 | **Auto-level** | Tap **O** and the game keeps your ship (or you, on a jetpack) wings-level in gravity, a planet's or a station's. You still control pitch and turning. |
 | **Safe landing** | Tap **I** and you cannot come down faster than is safe for your height. Only your **vertical (downward) speed** is limited; forward and sideways speed never is. It gets slower the lower you are, down to a gentle touchdown. Your own thrusters do the braking. |
+| **Cockpit zoom** | In a cockpit, hold **\\** and turn the mouse wheel to magnify the view up to 8x, in first or third person. Tap **\\** to go back to normal. |
 | **Compass** | A strip across the top of the screen near a planet or moon shows which way you are looking (N, NE, E ... and the exact heading). |
 | **Plugin settings** | A **Plugins** tab in the game's own **Settings** screen, with every switch, slider and key of this plugin. |
 
@@ -59,9 +60,10 @@ you do not get two.
 |---|---|---|
 | **O** | Tap: auto-level on or off. | Hold it for 3 seconds, then press the new key (Esc cancels). Or use the button in Settings > Plugins. |
 | **I** | Tap: safe landing on or off. | The same way. |
+| **\\** | In a cockpit: hold it and turn the mouse wheel to zoom in (wheel forward) or out (wheel back). Tap it to go back to normal view. | The same way (hold it for 3 seconds without turning the wheel). |
 
-The keys do nothing while you are typing in a text box. A key already used by the other feature
-is refused. The HUD tells you what happened ("AUTO-LEVEL ON", "PRESS NEW AUTO-LEVEL KEY (Esc cancels)",
+The keys do nothing while you are typing in a text box. A key already used by another of the
+plugin's features is refused. The HUD tells you what happened ("AUTO-LEVEL ON", "PRESS NEW AUTO-LEVEL KEY (Esc cancels)",
 "AUTO-LEVEL KEY: P", ...).
 
 ## Settings
@@ -150,6 +152,20 @@ and sideways speed is never limited, so the number on your speedometer can be hi
 safe speed while you fly along. Climbing is not limited either. A lower **braking** setting is gentler and slower from high up;
 a higher one is quicker but needs strong up thrusters.
 
+### Cockpit zoom
+
+Sit in a cockpit, hold the zoom key (**\\**) and turn the mouse wheel. Forward zooms in, back
+zooms out, in steps of 1.5x, 2x, 3x, 4x, 6x and 8x; the HUD shows each step ("ZOOM 4x", "ZOOM
+OFF"). Let go of the key and the zoom stays, so you can fly zoomed in. Tap the key to go back
+to normal view at once. It works in first and third person.
+
+While the key is held, the wheel only zooms: the game's own uses of the wheel (moving the
+third-person camera in and out, stepping through the toolbar) wait until you let go.
+
+The zoom narrows the camera's field of view, like a telescope, starting from your own
+field-of-view setting. It switches itself off within two or three seconds of leaving the seat, and is not
+saved: every flight starts at normal view.
+
 ### Compass
 
 Near a planet or moon the strip appears at the top centre of the screen. North is the planet's
@@ -166,6 +182,9 @@ control panel, Escape menu ...) and while the game's HUD is hidden. Switch it of
 - Auto-level only turns as fast as the ship's gyroscopes allow; in space, away from any
   gravity generator, it does nothing.
 - The compass follows the camera, so in third person it shows where the camera looks.
+- Cockpit zoom does not slow your mouse steering down: zoomed right in, small mouse movements
+  turn the view a lot. It asks the game to slow mouse-look by the same amount, but the
+  cockpit's steering does not use that.
 - Keys can be keyboard keys. Mouse buttons can be written into `settings.txt` by hand, but the
   "press the new key" step only accepts the keyboard.
 

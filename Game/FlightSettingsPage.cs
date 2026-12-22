@@ -57,6 +57,11 @@ internal static class FlightSettingsPage
         page.Children.Add(PluginSettingsTab.OnOff("Compass",
             "A line compass across the top of the screen while you're near a planet.",
             Settings.Compass, Settings.SetCompass));
+
+        // ---- cockpit zoom
+        page.Children.Add(KeyRow("Cockpit zoom key",
+            "In a cockpit, hold this key and turn the mouse wheel to zoom in (up to 8x) and out, in first or third person. Tap it to go back to normal view.",
+            Keys.Zoom));
         return page;
     }
 

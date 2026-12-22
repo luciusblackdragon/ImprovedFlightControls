@@ -32,8 +32,10 @@ guard: an error from the plugin's own hook code is caught and logged instead of 
 game. A hook that runs before the game's code and fails switches its feature off at once; other
 hooks switch their feature off after 5 errors.
 
-None of the plugin's hooks can stop the game's own code from running: every hook is a "before"
-or "after" hook that returns nothing.
+Only one of the plugin's hooks can stop a piece of the game's own code from running: cockpit
+zoom's hook on the game's input actions, which holds back the two plain mouse-wheel actions
+(third-person camera distance and toolbar step) while you hold the zoom key in a cockpit.
+Every other hook is a "before" or "after" hook that returns nothing.
 
 | Feature (as named in the log) | Needs | Hooks added |
 |---|---|---|
@@ -44,7 +46,8 @@ or "after" hook that returns nothing.
 | Auto-level in station gravity | | 2 |
 | Safe landing | Ground altimeter | 5 |
 | Compass (top of screen) | | 1 |
-| Keys (auto-level, safe landing) | | 0 (it listens to the keyboard instead) |
+| Cockpit zoom | | 3 |
+| Keys (auto-level, safe landing, zoom) | | 0 (it listens to the keyboard instead) |
 | Plugin settings (Settings > Plugins tab) | | 1 |
 
 ## The files
@@ -58,8 +61,9 @@ or "after" hook that returns nothing.
 | `Game/StationGravity.cs` | Works out what a station's gravity generators pull with at a spot, for auto-level. |
 | `Game/SafeLanding.cs` | Safe landing: a safe descent speed for every height. |
 | `Game/Compass.cs` | The compass strip. |
+| `Game/CockpitZoom.cs` | Cockpit zoom: the mouse wheel and the camera's field of view. |
 | `Game/SpeedUnits.cs` | Writes speeds in your speedometer's unit with the game's own converter. |
-| `Game/Keys.cs` | The two keys: tap to switch, hold to change. |
+| `Game/Keys.cs` | The three keys: tap to switch, hold to change. |
 | `Game/PluginSettingsTab.cs` | The **Plugins** tab in the Settings screen, built from the game's own controls. |
 | `Game/FlightSettingsPage.cs` | This plugin's section of that tab. |
 | `FlightStatus.cs` | The status text the HUD shows (AUTO-LEVEL ON, SAFE LANDING ON, key messages). |
@@ -248,12 +252,39 @@ the screen layer is not ready.
 *File: `Game/Keys.cs`. No hook: it subscribes to the game's `InputDeviceManager.OnBeforeProcessInput`
 event, once the game's input is ready, and unsubscribes in `Dispose`.*
 
-Each input frame it checks whether the two keys are down. A **tap** (released before 3 seconds)
+Each input frame it checks whether the three keys are down. A **tap** (released before 3 seconds)
 switches the feature on or off; the switch is done on the game's thread, and skipped while a text
 box has the keyboard. **Held for 3 seconds**, or after clicking the key's button on the Settings >
 Plugins tab, the HUD asks for a new key: the next key newly pressed becomes the key (keys already
-held are ignored, Esc cancels, and a key used by the other feature is refused). It is saved
-straight away.
+held are ignored, Esc cancels, and a key used by another feature is refused). It is saved
+straight away. The zoom key is the exception: while it is held, the mouse wheel zooms, and once
+the wheel has been used, letting go is not a tap and holding on does not ask for a new key.
+
+## Cockpit zoom
+
+*File: `Game/CockpitZoom.cs`. Hooks: `CockpitInputHandlerComponent.UpdateRotationData` and
+`ComputeReticlePositioning` (after), `InputContext.Dispatch` (before).*
+
+The game's camera has its own way of setting a temporary field of view, which the game uses
+for aiming down a gun's sights: `CameraComponent.SetCustomFOV`, and `ResetCustomFOV` to go back.
+The zoom uses exactly those, on the camera the cockpit's own steering code already holds. That
+steering code runs every tick while you pilot (one of the two hooked methods, depending on the
+gyro mode), so the hook after it both notes that you are seated and sets the zoom. First and
+third person use the same camera, so the zoom works in both.
+
+The field of view is worked out the way a telescope magnifies: `2 x atan(tan(normal / 2) / zoom)`,
+where "normal" is your own field-of-view setting, so the zoom follows that setting. It is set
+again every tick while zoomed, which is cheap and wins the zoom back if anything else resets the
+camera.
+
+The wheel is read on the same input frames as the keys, only while the zoom key is held and
+you are seated. While that is true, a hook before `InputContext.Dispatch` (the one place every
+game input action passes through) holds back the game's two plain-wheel actions, by their
+content IDs: `ThirdPersonZoomChange` (`7256c48a-ae15-42eb-80b4-3489e8a953ad`) and
+`SelectAdjacentTile` (`d7e89256-139e-4394-ba9f-094829416245`). Everything else goes through.
+
+The one-second tick puts the camera back (`ResetCustomFOV`) and the zoom to normal once you have
+not been seated for one and a half seconds, or if the feature has been switched off after an error. The zoom is never saved.
 
 ## Plugin settings
 
